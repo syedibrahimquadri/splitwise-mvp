@@ -81,6 +81,12 @@ function about() {
   app.innerHTML = `${bar('', '', 'About', 'Who can pay now, who waits')}<main>
   <h2>What it does</h2><p>After a trip, one missing bill often holds up everyone's money. Paste your messy notes. The tool finds which friends can pay a safe amount today, and who should wait.</p>
   <h2>What the AI does</h2><p>The AI reads your notes and makes a list of bills. It never does the maths. Every bill must match words in your notes. If something is not clear, you are asked.</p>
+  <h2>How we tested the AI</h2><p>We gave the same 22 test notes to the AI and to a simple rule with no AI.</p>
+  <table class="score"><thead><tr><th scope="col"></th><th scope="col">AI</th><th scope="col">No AI</th></tr></thead><tbody>
+  <tr><th scope="row">Right bills found</th><td><b>44</b> of 44</td><td>32 of 44</td></tr>
+  <tr><th scope="row">Notes with no mistake</th><td><b>21</b> of 22</td><td>1 of 22</td></tr></tbody></table>
+  <p>The AI's one mistake: it guessed who paid when nobody said. Now it must show the words that say who paid. If it can't, you are asked.</p>
+  <p class="small soft">Tested on 1 January 2027. We wrote these notes ourselves. They are not from real trips. <a href="https://github.com/syedibrahimquadri/splitwise-mvp#what-testing-the-live-ai-showed-1-january-2027" target="_blank" rel="noopener">See every mistake and fix</a></p>
   <h2>What it never does</h2><p>It never moves money. It never asks for bank details. It never messages your friends.</p>
   <h2>Your notes</h2><p>Google's AI reads them. We don't save them on our side. Your trips stay only in this browser.</p>
   <p class="gap"><button class="wide" data-act="resetSample">Start the sample trip again</button></p>

@@ -1,10 +1,13 @@
 // Scores the live AI on written cases: node tests/live.js https://your-site.vercel.app
+// Scores the simple rules (no AI) on the same cases: node tests/live.js rules
+// Add part of a case name and a number to repeat one case: node tests/live.js <site> "who paid" 8
 // Each case says what a careful person would get from the notes. The answers were written before the AI was run.
 // Format of a bill: [amount or null, payer or null, people who shared it ("all" or names)]
 // Author: Syed Ibrahim Quadri
 import { SAMPLE_NOTES, sampleTrip } from '../sample.js';
+import { simpleRules } from '../lib/ai.js';
 const P = ['Sam', 'Tara', 'Neel', 'Zoya'];
-const cases = [
+const all = [
   { name: 'Sample trip', text: SAMPLE_NOTES, people: sampleTrip().people, me: 'Kabir', existing: sampleTrip().bills, bills: [[18000, 'Kabir', 'all'], [1200, 'Riya', 'all'], [900, 'Arjun', 'all'], [240, 'Arjun', 'all'], [2400, 'Meera', 'Kabir Riya Arjun Meera'], [4500, 'Kabir', 'Kabir Riya Arjun'], [null, 'Dev', 'all']], same: 1, missing: 1, sent: 1, most: 700 },
   { name: 'Short notes, one payer', text: 'hotel 6400 me\ntrain tickets 2,180 me\ndinner 1850 tara', bills: [[6400, 'Sam', 'all'], [2180, 'Sam', 'all'], [1850, 'Tara', 'all']] },
   { name: 'Hinglish', text: 'Neel: bhai petrol ke 1500 maine diye\nZoya: chai nashta 320 mera\nTara: auto ka 180 Sam ne diya', bills: [[1500, 'Neel', 'all'], [320, 'Zoya', 'all'], [180, 'Sam', 'all']] },
@@ -29,14 +32,16 @@ const cases = [
   { name: 'Someone new', text: 'Farah: ice cream 450 i paid for everyone\nSam: cab 700 mine', bills: [[450, null, 'all'], [700, 'Sam', 'all']], asks: 'Farah' }
 ];
 const url = (process.argv[2] || '').replace(/\/$/, '');
-if (!url) { console.error('Add the site address.'); process.exit(1); }
-const score = { found: 0, expected: 0, listed: 0, payer: 0, split: 0, extra: 0, extraOk: 0 }, times = [];
-for (const c of cases) {
+if (!url) { console.error('Add the site address, or the word rules.'); process.exit(1); }
+const rules = url === 'rules';
+const cases = all.filter(c => !process.argv[3] || c.name.toLowerCase().includes(process.argv[3].toLowerCase())).flatMap(c => Array(Number(process.argv[4]) || 1).fill(c));
+const score = { found: 0, expected: 0, listed: 0, payer: 0, split: 0, extra: 0, extraOk: 0, perfect: 0 }, times = [];
+async function run(c) {
   const people = c.people || P, start = Date.now();
-  const r = await fetch(url + '/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: c.text, people, me: c.me || 'Sam', existing: c.existing || [] }) });
-  const j = await r.json(); times.push(Date.now() - start);
+  const j = rules ? simpleRules(c) : await (await fetch(url + '/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: c.text, people, me: c.me || 'Sam', existing: c.existing || [] }) })).json();
+  times.push(Date.now() - start);
   const notes = [];
-  if (j.by !== 'ai') { console.log(`NO AI  ${c.name}: ${j.why || j.error}`); process.exitCode = 1; continue; }
+  if (!rules && j.by !== 'ai') { console.log(`NO AI  ${c.name}: ${j.why || j.error}`); process.exitCode = 1; return; }
   const left = [...j.bills];
   for (const [amount, payer, split] of c.bills) {
     score.expected++;
@@ -53,7 +58,10 @@ for (const c of cases) {
   const extras = { same: j.bills.filter(b => b.same_as).length, missing: j.missing.length, sent: j.already_sent.length, check: j.bills.filter(b => b.sure === 'check' && b.amount).length, more: j.may_have_more.length, most: Math.max(0, ...j.bills.map(b => b.at_most || 0)) };
   for (const k of Object.keys(extras)) if (k in c) { score.extra++; if (extras[k] === c[k]) score.extraOk++; else notes.push(`${k}: ${extras[k]}, should be ${c[k]}`); }
   if (c.asks) { score.extra++; if (j.new_names.includes(c.asks)) score.extraOk++; else notes.push(`did not ask about ${c.asks}`); }
+  if (!notes.length) score.perfect++;
   console.log(`${notes.length ? 'LOOK  ' : 'OK    '} ${c.name}${notes.length ? ': ' + notes.join('; ') : ''}`);
-  await new Promise(ok => setTimeout(ok, 1500)); // go easy on the free AI plan
 }
-console.log(`\nRight bills found: ${score.found} of ${score.expected}\nListed bills that are right: ${score.found} of ${score.listed}\nRight payer: ${score.payer} of ${score.found}\nRight people: ${score.split} of ${score.found}\nRight questions and notes: ${score.extraOk} of ${score.extra}\nMiddle time: ${times.sort((a, b) => a - b)[times.length >> 1]} ms`);
+// Three at a time, with a short rest, to go easy on the free AI plan.
+const queue = [...cases];
+await Promise.all([1, 2, 3].map(async () => { while (queue.length) { await run(queue.shift()); if (!rules) await new Promise(ok => setTimeout(ok, 1500)); } }));
+console.log(`\nNotes read with no mistake: ${score.perfect} of ${cases.length}\nRight bills found: ${score.found} of ${score.expected}\nListed bills that are right: ${score.found} of ${score.listed}\nRight payer: ${score.payer} of ${score.found}\nRight people: ${score.split} of ${score.found}\nRight questions and notes: ${score.extraOk} of ${score.extra}\nMiddle time: ${times.sort((a, b) => a - b)[times.length >> 1]} ms`);

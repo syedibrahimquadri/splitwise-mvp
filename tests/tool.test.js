@@ -121,3 +121,8 @@ test('server: good answer, repaired answer, AI down, bad input', async t => {
   assert.equal((await call(null)).status, 400);
   delete process.env.GEMINI_API_KEY;
 });
+test('who paid is asked when no words in the notes show it', () => {
+  assert.equal(one({ payer_words: '' }, 'boat ride was 100').bills[0].paid_by, null);
+  assert.equal(one({ payer_words: 'i paid' }, 'boat ride was 100').bills[0].paid_by, null);
+  assert.equal(one({ payer_words: 'i paid' }, 'boat ride was 100 i paid').bills[0].paid_by, 'A');
+});

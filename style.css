@@ -153,3 +153,8 @@ dialog::backdrop { background:rgba(10,30,25,.5); }
 @keyframes spin { to { transform:rotate(1turn); } }
 @media (prefers-reduced-motion:reduce) { .load i { animation-duration:6s; } }
 main > .faces { margin-bottom:6px; } .faces .face:last-child { margin-right:0; }
+
+.score { width: 100%; border-collapse: collapse; margin: .5rem 0 .75rem; font-variant-numeric: tabular-nums; }
+.score th, .score td { padding: .6rem 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+.score td, .score thead th + th { text-align: right; white-space: nowrap; padding-left: .75rem; }
+main a { color: var(--deep); }
