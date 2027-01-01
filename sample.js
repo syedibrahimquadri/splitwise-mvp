@@ -6,6 +6,12 @@ export const sampleTrip = () => ({
   id: 'sample', name: 'Goa trip', me: 'Kabir', people: ['Kabir', 'Riya', 'Arjun', 'Meera', 'Dev'], sample: true, payments: [],
   bills: [bill('s1', 'Airport cab', 1200, 'Riya', 3), bill('s2', 'Dinner at the beach', 3850, 'Kabir', 2), bill('s3', 'Scooter rent', 2400, 'Arjun', 2)]
 });
+// A finished trip, so the home screen also shows what "settled up" looks like.
+export const sampleOld = () => ({
+  id: 'sample2', name: 'Coorg weekend', me: 'Kabir', people: ['Kabir', 'Riya', 'Meera'], sample: true, ready: true,
+  bills: [bill('c1', 'Homestay', 5400, 'Kabir', 34), bill('c2', 'Petrol', 1800, 'Kabir', 34)],
+  payments: ['Riya', 'Meera'].map((from, i) => ({ from, to: 'Kabir', amount: 2400, marked: daysAgo(31 - i) }))
+});
 export const SAMPLE_NOTES = `[12/12, 9:14 am] Kabir: villa 18000 for 3 nights, i paid
 [12/12, 9:20 am] Riya: cab from airport 1200 i paid
 [12/12, 9:31 am] Arjun: petrol 900 + toll 240 maine diya

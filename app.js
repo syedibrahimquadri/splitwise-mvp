@@ -1,7 +1,7 @@
 // The screens: trips, one trip, paste notes, answer questions, totals.
 // Author: Syed Ibrahim Quadri
 import { payNow, settledBills, questions, rupees, toPaise, shares, sharers, isComplete, sameName } from '/lib/money.js';
-import { sampleTrip, SAMPLE_NOTES, SAMPLE_ANSWER } from '/sample.js';
+import { sampleTrip, sampleOld, SAMPLE_NOTES, SAMPLE_ANSWER } from '/sample.js';
 import { icon, billIcon } from '/icons.js';
 
 const KEY = 'trip-bill-maker-1';
@@ -13,7 +13,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 let trips;
 try { trips = JSON.parse(localStorage.getItem(KEY)) || null; } catch { trips = null; }
-if (!Array.isArray(trips)) trips = [sampleTrip()];
+if (!Array.isArray(trips)) trips = [sampleTrip(), sampleOld()];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(trips)); } catch { /* private mode: works until the page is closed */ } };
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
 const say = t => { $('#live').textContent = t; };
@@ -61,7 +61,7 @@ function home() {
   const next = trips.find(t => t.draft) || trips.find(t => t.bills.length && !t.ready);
   app.innerHTML = `${bar('', '', 'Groups', `Overall, ${net(sum)}`)}<main>
   ${next ? `<a class="promo" href="#/t/${next.id}/${next.draft ? 'review' : 'paste'}"><span><b>Back from ${esc(next.name.replace(/ trip$/i, ''))}?</b><span>One missing bill should not stop everyone from paying.</span><em>${next.draft ? 'Go on' : 'See who can pay now'} ${icon('next', 16)}</em></span><span class="pfaces">${next.people.filter(p => p !== next.me).slice(-3).map((p, i) => face(next, p, i < 2 ? 'ok' : 'late')).join('')}</span></a>` : ''}
-  <ul class="list">${all.map(([t, r]) => `<li><a class="row" href="#/t/${t.id}"><span class="cover" aria-hidden="true">${icon('plane', 26)}</span><span class="grow"><b>${esc(t.name)}</b><small>${t.bills.length ? net(r.per[t.me].net) : 'no bills yet'}</small>${r.transfers.filter(x => x.from === t.me || x.to === t.me).slice(0, 2).map(x => `<small>${x.to === t.me ? `${esc(x.from)} owes you ${rupees(x.paise)}` : `You owe ${esc(x.to)} ${rupees(x.paise)}`}</small>`).join('')}</span></a></li>`).join('')}</ul>
+  <ul class="list">${all.map(([t, r]) => `<li><a class="row" href="#/t/${t.id}"><span class="cover" aria-hidden="true">${icon('plane', 26)}</span><span class="grow"><b>${esc(t.name)}</b><small>${!t.bills.length ? 'no bills yet' : t.ready && !r.transfers.length && !r.waiting.length ? `<span class="tick good">${icon('check', 14)} Everyone has paid</span>` : net(r.per[t.me].net)}</small>${r.transfers.filter(x => x.from === t.me || x.to === t.me).slice(0, 2).map(x => `<small>${x.to === t.me ? `${esc(x.from)} owes you ${rupees(x.paise)}` : `You owe ${esc(x.to)} ${rupees(x.paise)}`}</small>`).join('')}</span></a></li>`).join('')}</ul>
   <p class="gap"><a class="btn wide" href="#/new">${icon('plus', 18)} Add my own trip</a></p></main>${tabs('')}`;
 }
 
@@ -159,7 +159,7 @@ function paste(t) {
   <div class="faces">${t.people.map(p => face(t, p)).join('')}</div><p class="small soft">${esc(cap(names(t, t.people)))}</p>
   <label for="notes">Chat messages, phone notes or card bill lines</label><p class="hint" id="nh">Messy is fine. English, Hindi or a mix is fine.</p>
   <textarea id="notes" maxlength="12000" aria-describedby="nh" placeholder="villa 18000 i paid&#10;petrol 900 Arjun&#10;lunch 2.4k, Dev wasn't there">${esc(t.text || '')}</textarea>
-  ${t.sample ? '<p><button type="button" data-act="sampleNotes">Use sample notes</button></p>' : ''}
+  ${t.id === 'sample' ? '<p><button type="button" data-act="sampleNotes">Use sample notes</button></p>' : ''}
   <p class="small soft">Google's AI reads these notes. We don't save them on our side, and we hide phone and card numbers first. Please don't paste anything secret.</p>
   <p class="err" id="formErr" role="alert">${esc(t.error || '')}</p><button class="main">See who can pay now</button></form></main>`;
   $('#pasteForm').onsubmit = e => { e.preventDefault(); read(t, $('#notes').value); };
@@ -304,7 +304,7 @@ function keep(t) {
 
 // ---------- Actions ----------
 const acts = {
-  resetSample() { trips = [sampleTrip(), ...trips.filter(t => !t.sample)]; save(); go('#/t/sample'); },
+  resetSample() { trips = [sampleTrip(), sampleOld(), ...trips.filter(t => !t.sample)]; save(); go('#/t/sample'); },
   removeTrip(t) { if (confirm(`Remove "${t.name}" and its bills from this phone?`)) { trips = trips.filter(x => x !== t); save(); go('#/'); } },
   sampleNotes() { $('#notes').value = SAMPLE_NOTES; $('#notes').focus(); },
   edit(t, el) { openSheet(t, [...t.bills, ...draftBills(t)].find(b => b.id === el.dataset.id)); },
@@ -355,7 +355,7 @@ const toTop = () => { $('.screen').scrollTop = 0; window.scrollTo(0, 0); };
 // Steps 3 to 5 use a saved AI answer for the sample trip, so a visitor can jump there at once.
 function jump(step) {
   const t = sampleTrip();
-  trips = [t, ...trips.filter(x => !x.sample)];
+  trips = [t, sampleOld(), ...trips.filter(x => !x.sample)];
   if (step === 2) t.text = SAMPLE_NOTES;
   if (step > 2) {
     t.draft = structuredClone({ ...SAMPLE_ANSWER, done: [], more: [], by: 'ai', dropped: 0 });
