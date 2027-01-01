@@ -2,7 +2,7 @@
 :root { --green:#1cc29f; --btn:#0e8668; --deep:#1cc29f; --dark:#06382d; --tint:#1d3a33; --ink:#f4f6f7; --soft:#aab4bd; --line:#3b3d40; --paper:#212224; --bg:#e3eeeb; --owe:#f59ac0; --ask:#312b45; --askline:#8d78d6; color-scheme:dark; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.42 Lato,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; -webkit-text-size-adjust:100%; }
-.side, .status, .nav { display:none; }
+.side, .status, .homebar, .key { display:none; }
 .screen { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:var(--paper); max-width:520px; margin:0 auto; }
 main { flex:1; padding:12px 16px 20px; }
 .pad { padding:16px; }
@@ -21,21 +21,21 @@ main { flex:1; padding:12px 16px 20px; }
   .side button[aria-current] { background:#fff; }
   .side button[aria-current] i { background:var(--deep); color:#fff; }
   .side .legal { font-size:12.5px; margin:0 0 8px; } .side a { color:var(--deep); }
-  .device { zoom:var(--k,1); position:relative; flex:none; width:395px; height:832px; border:10px solid #0d0f10; border-radius:50px; background:var(--top,#212224); overflow:hidden; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(8,50,40,.22); }
-  .status { position:relative; flex:none; display:flex; justify-content:space-between; align-items:center; height:42px; padding:2px 22px 0 26px; font:600 14px Montserrat,sans-serif; color:#fff; }
-  .status i { position:absolute; left:50%; top:12px; width:20px; height:20px; margin-left:-10px; border-radius:50%; background:#0d0f10; }
+  .phone { zoom:var(--k,1); position:relative; flex:none; }
+  .device { position:relative; width:395px; height:832px; border:10px solid #050606; border-radius:60px; background:var(--top,#212224); overflow:hidden; display:flex; flex-direction:column; box-shadow:0 0 0 2.5px #6d7276, 0 0 0 4px #2c2f31, 0 26px 60px rgba(8,50,40,.28); }
+  /* The side buttons of the phone */
+  .key { display:block; position:absolute; left:-7px; width:4px; border-radius:2px 0 0 2px; background:#4b5053; } .k1 { top:120px; height:30px; } .k2 { top:176px; height:58px; } .k3 { top:246px; height:58px; } .k4 { top:200px; height:92px; left:auto; right:-7px; border-radius:0 2px 2px 0; }
+  .status { position:relative; flex:none; display:flex; justify-content:space-between; align-items:center; height:52px; padding:6px 24px 0 42px; font:600 16px -apple-system,"SF Pro Text",Inter,Montserrat,sans-serif; color:#fff; }
+  .status i { position:absolute; left:50%; top:10px; width:112px; height:33px; margin-left:-56px; border-radius:17px; background:#000; }
   .screen { flex:1; min-height:0; width:100%; max-width:none; margin:0; overflow-y:auto; scrollbar-width:none; }
   .screen::-webkit-scrollbar { display:none; }
   #notes { font-size:14px; }
-  .nav { flex:none; position:relative; z-index:3; display:flex; justify-content:space-around; align-items:center; height:44px; padding:0 30px; background:#131416; }
-  .nav > * { width:60px; height:44px; min-height:0; padding:0; border:0; background:none; display:grid; place-items:center; } .nav svg { fill:none; stroke:#c9ced2; stroke-width:1.800; stroke-linecap:round; }
-  .nav button:hover { background:#26282b !important; }
+  .homebar { display:block; flex:none; position:relative; z-index:3; height:24px; background:var(--paper); } .homebar::after { content:""; position:absolute; left:50%; bottom:8px; width:134px; height:5px; margin-left:-67px; border-radius:3px; background:#f4f6f7; }
 }
 
 /* Top of each screen */
-.top { position:sticky; top:0; z-index:2; background:var(--paper); display:flex; justify-content:flex-end; align-items:center; height:50px; padding:0 10px; border-bottom:1px solid #1a1b1d; }
-.tool { width:44px; height:44px; display:grid; place-items:center; color:var(--ink); }
-.title { font-size:18px; font-weight:600; margin:20px 16px 4px; }
+.top { position:sticky; top:0; z-index:2; background:var(--paper); display:flex; justify-content:flex-end; align-items:center; height:46px; padding:0 16px; }
+.title { font-size:22px; font-weight:600; margin:0 16px 8px; }
 .me { width:24px; height:24px; border-radius:50%; overflow:hidden; display:block; } .me svg { width:100%; height:100%; display:block; }
 .big-me { flex:none; width:60px; height:60px; } .who b { font-size:15px; }
 .group { font:500 12.5px Montserrat,sans-serif; color:var(--soft); }
@@ -189,3 +189,19 @@ h1, h2, label, button, .btn, .fab, .big, .amt, .promo b, .promo em { font-family
 .food { background:#cfe9dc; } .fuel { background:#f3c9d2; } .car { background:#f3e3b8; } .bed { background:#cddff3; } .ticket, .plane { background:#e0d2f2; } .wave { background:#c6e6ef; } .paid { background:#1d3a33; color:var(--green); }
 .ic.food svg, .ic svg { stroke-width:1.600; }
 .promo > span:first-child > span { display:block; }
+
+/* iPhone style: the title sits in the middle, next to a thin back arrow */
+header.bar > div { flex:1; text-align:center; margin-right:30px; } header.bar h1 { font-weight:500; font-size:16px; }
+.top a.textbtn { font-family:Montserrat,sans-serif; font-size:14.5px; color:var(--deep); text-decoration:none; }
+.overall { margin-top:2px; }
+ul.groups .row { flex-wrap:wrap; align-items:center; gap:0 14px; padding:10px 0; } ul.groups .cover { width:42px; height:42px; border-radius:9px; } ul.groups .cover > svg:last-child { width:22px; }
+ul.groups .amt { font-size:14.5px; } ul.groups .amt small { font-size:12px; color:inherit; }
+/* The small lines that join a group to who owes what */
+.tree { width:100%; margin:4px 0 0 20px; } .tree small { position:relative; padding:4px 0 4px 36px; font-size:13px; }
+.tree small::before { content:""; position:absolute; left:0; top:-6px; width:24px; height:20px; border:solid #55595e; border-width:0 0 1px 1px; } .tree small + small::before { top:-14px; height:28px; }
+.pills > * { border-radius:8px; }
+/* Add an expense: close on the left, Save on the right */
+dialog { padding:0 20px 20px; } .sheetbar { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; background:#2b2d31; margin:0 -20px 14px; padding:8px 8px; border-bottom:1px solid #43464b; }
+.sheetbar h2 { margin:0; font-weight:500; font-size:16px; } .sheetbar .x { border:0; background:none; color:var(--ink); width:60px; padding:0; justify-content:flex-start; padding-left:10px; }
+.sheetbar button.main { width:60px; padding:0; border:0; background:none; color:var(--deep); } .sheetbar button.main:hover { background:none; text-decoration:underline; }
+dialog > label:first-child { margin-top:20px; }
