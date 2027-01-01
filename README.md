@@ -72,6 +72,6 @@ Third run, after the fix for who paid: 22 of 22 notes and 44 of 44 bills were ri
 
 The prompt was changed after seeing these notes fail, so this is not proof for notes it has never seen. Tests with real people come next.
 
-Busy test: the free Google AI plan has a limit on how many notes it reads in a minute. With 24 notes in about a minute, 4 got the simple list instead (one of them said the limit was used up). One note at a time works well.
+Busy test: the free Google AI plan has a limit on how many notes it reads in a minute. With 24 notes in about a minute, 4 got the simple list instead (one of them said the limit was used up). One note at a time usually took 1 to 4 seconds, but 15 to 22 seconds when Google was slow. So if a call is slow, the app now starts a second one beside it and uses the first answer.
 
 These notes are now part of `tests/live.js`. All the cases were written by Claude, not taken from real users.

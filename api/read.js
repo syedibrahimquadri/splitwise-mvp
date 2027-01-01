@@ -18,36 +18,43 @@ async function callModel(model, messages, withSchema, ms) {
   });
 }
 
-// Tries the next model if one is busy, slow or missing. If all are busy, it waits a little and goes through them once more.
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+
+// One call to one model. Gives the text, or throws an AiError.
+async function callOnce(model, messages, ms) {
+  let r;
+  try {
+    r = await callModel(model, messages, true, ms);
+    if (r.status === 400) r = await callModel(model, messages, false, ms); // some models refuse the schema; our own checks still run
+    if (!r.ok) throw new AiError(r.status, 'model error');
+    const c = ((await r.json()).candidates || [])[0] || {};
+    const text = (c.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+    if (c.finishReason === 'MAX_TOKENS') throw new AiError(413, 'too long');
+    if (!text) throw new AiError(502, 'empty answer');
+    return { text, model };
+  } catch (e) { throw e instanceof AiError ? e : new AiError(504, String(e?.name || e)); }
+}
+
+// Most answers take 1 to 4 seconds. If one is slow, the next call starts beside it, and the first good answer wins.
+// If one fails, the next starts at once. If all fail, it waits a little and goes through the models once more.
 async function ask(messages, deadline) {
-  let last;
-  const tries = [...MODELS, ...MODELS];
-  for (const [i, model] of tries.entries()) {
-    if (i === MODELS.length) await new Promise(ok => setTimeout(ok, Number(process.env.RETRY_WAIT_MS) || 3000));
-    else if (i && model === tries[i - 1]) await new Promise(ok => setTimeout(ok, 800));
+  const size = messages.reduce((a, m) => a + m.text.length, 0), slow = Number(process.env.SLOW_MS) || 4000 + size * 2;
+  const tries = [...MODELS, ...MODELS], running = new Set();
+  let last, next = 0;
+  while (running.size || next < tries.length) {
     const left = deadline - Date.now();
-    if (left < 4000) break;
-    // Most answers take 1 to 4 seconds. A stuck call is dropped early, so there is time for the next try. Long notes get more time.
-    const size = messages.reduce((a, m) => a + m.text.length, 0);
-    const ms = Math.min(8000 + size * 3, 25000, left);
-    let r;
-    try {
-      r = await callModel(model, messages, true, ms);
-      if (r.status === 400) r = await callModel(model, messages, false, ms); // some models refuse the schema; our own checks still run
-      if (r.ok) {
-        const c = ((await r.json()).candidates || [])[0] || {};
-        const text = (c.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-        if (c.finishReason === 'MAX_TOKENS') throw new AiError(413, 'too long');
-        if (!text) throw new AiError(502, 'empty answer');
-        return { text, model };
-      }
-    } catch (e) {
-      if (e instanceof AiError && e.status === 413) throw e;
-      last = e instanceof AiError ? e : new AiError(504, String(e?.name || e));
-      continue;
+    if (left < 1000 || (left < 4000 && !running.size)) break;
+    if (next < tries.length && left >= 4000) {
+      if (last && !running.size) await sleep(next === MODELS.length ? Number(process.env.RETRY_WAIT_MS) || 3000 : 500);
+      const call = callOnce(tries[next++], messages, Math.min(25000, deadline - Date.now())).then(answer => ({ answer, call }), error => ({ error, call }));
+      running.add(call);
     }
-    if (!(last && r.status === 404)) last = new AiError(r.status, 'model error');
-    if (r.status < 500 && ![404, 408, 429, 499].includes(r.status)) break; // a wrong key or request will not get better
+    const r = await Promise.race([...running, sleep(next < tries.length ? slow : left)]);
+    if (!r) continue; // still slow: start one more
+    running.delete(r.call);
+    if (r.answer) return r.answer;
+    last = r.error;
+    if (last.status < 500 && ![404, 408, 429, 499].includes(last.status)) break; // a wrong key, or notes that are too long
   }
   throw last || new AiError(504, 'out of time');
 }
