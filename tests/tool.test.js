@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { totals, payNow, settledBills, shares, questions, toPaise } from '../lib/money.js';
+import { totals, payNow, settledBills, closing, daysLeft, shares, questions, toPaise } from '../lib/money.js';
 import { parseAndCheck, hidePrivate, numbersIn, simpleRules } from '../lib/ai.js';
 import { SAMPLE_NOTES, sampleTrip } from '../sample.js';
 import { canned } from './canned.js';
@@ -145,4 +145,33 @@ test('a slow AI call gets a second one beside it, and a wrong key is not tried a
   const out = await run();
   assert.equal(out.by, 'rules'); assert.equal(out.code, 403); assert.equal(n, 1);
   delete process.env.SLOW_MS;
+});
+
+test('the sample goes from 0 to all 10 bills fully paid', () => {
+  const people = trip.people, now = new Date().toISOString();
+  const open = (what, at_most) => ({ id: what, what, amount: null, at_most, paid_by: 'Dev', everyone: true, parked: true });
+  const bills = [...trip.bills, ...canned.bills.filter(b => b.amount && !b.same_as).map(b => ({ ...b, added: now })), open('Snacks', 700), open('Jeep', 4000)];
+  const payments = [{ from: 'Riya', to: 'Kabir', amount: 3000 }], names = l => l.map(b => b.what).sort();
+  const state = () => { const r = payNow(people, bills, payments); return { r, c: closing(people, bills, payments, r) }; };
+  const pay = list => payments.push(...list.map(x => ({ from: x.from, to: x.to, amount: x.paise / 100 })));
+  let { r, c } = state();
+  assert.equal(c.count, 10); assert.equal(c.done.length, 0);
+  assert.deepEqual(names(c.today), ['Airport cab', 'Dinner at the beach', 'Lunch', 'Scooter rent', 'Water sports']);
+  assert.deepEqual(names(c.rest), ['Petrol', 'Toll', 'Villa']);
+  assert.equal(c.all, 8); // if Dev pays everything for the bills that are in
+  for (const full of [false, true]) { // Dev pays a safe part, or everything: both ways end with every bill closed
+    const before = payments.length;
+    pay(full ? r.transfers : r.now);
+    assert.equal(state().c.done.length, full ? 8 : 5);
+    Object.assign(bills.at(-2), { amount: 650, parked: false, added: now }); Object.assign(bills.at(-1), { amount: 3000, parked: false, added: now });
+    const end = state(); assert.equal(end.c.today.length, 10);
+    pay(end.r.now); const last = state();
+    assert.equal(last.c.done.length, 10); assert.equal(last.r.transfers.length, 0);
+    payments.length = before; for (const b of bills.slice(-2)) Object.assign(b, { amount: null, parked: true });
+  }
+});
+
+test('a bill has 7 days, counted from the day it was added', () => {
+  const now = new Date(2027, 0, 10, 9).getTime(), day = d => new Date(2027, 0, d, 22).toISOString();
+  assert.deepEqual([10, 8, 3, 1].map(d => daysLeft(day(d), now)), [7, 5, 0, -2]);
 });
