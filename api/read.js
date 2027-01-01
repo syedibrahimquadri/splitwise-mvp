@@ -37,7 +37,7 @@ async function callOnce(model, messages, ms) {
 }
 
 // Most answers take 1 to 4 seconds. If one is slow, the next call starts beside it, and the first good answer wins.
-// If one fails, the next starts at once. If all fail, it waits a little and goes through the models once more.
+// If one fails, the next starts at once, and after that the wait is shorter. If all fail, it waits a little and goes through the models once more.
 async function ask(messages, deadline, calls) {
   const size = messages.reduce((a, m) => a + m.text.length, 0), slow = Number(process.env.SLOW_MS) || 4000 + size * 2;
   const tries = [...MODELS, ...MODELS], running = new Set();
@@ -53,7 +53,7 @@ async function ask(messages, deadline, calls) {
       const call = callOnce(note.model, messages, Math.min(25000, deadline - Date.now())).then(answer => done({ answer }), error => done({ error }));
       running.add(call);
     }
-    const r = await Promise.race([...running, sleep(next < tries.length ? slow : left)]);
+    const r = await Promise.race([...running, sleep(next < tries.length ? (last ? Math.min(slow, 2000) : slow) : left)]);
     if (!r) continue; // still slow: start one more
     running.delete(r.call);
     if (r.answer) return r.answer;

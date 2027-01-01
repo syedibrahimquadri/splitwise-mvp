@@ -40,6 +40,7 @@ async function run(c) {
   const people = c.people || P, start = Date.now();
   const j = rules ? simpleRules(c) : await (await fetch(url + '/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: c.text, people, me: c.me || 'Sam', existing: c.existing || [] }) })).json();
   times.push(Date.now() - start);
+  if (process.env.ONE) console.log('       ' + (Date.now() - start) + ' ms: ' + (j.calls || []).map(x => `${x.model} ${x.code ?? 'left'} ${x.ms ?? ''}`).join(', '));
   const notes = [];
   if (!rules && j.by !== 'ai') { console.log(`NO AI  ${c.name}: ${j.why || j.error} ${j.code || ''}`); process.exitCode = 1; return; }
   const left = [...j.bills];
@@ -61,7 +62,7 @@ async function run(c) {
   if (!notes.length) score.perfect++;
   console.log(`${notes.length ? 'LOOK  ' : 'OK    '} ${c.name}${notes.length ? ': ' + notes.join('; ') : ''}`);
 }
-// Three at a time, with a short rest, to go easy on the free AI plan.
+// Three at a time (or one by one with ONE=1, which also shows the time of each AI call), with a short rest, to go easy on the free AI plan.
 const queue = [...cases];
-await Promise.all([1, 2, 3].map(async () => { while (queue.length) { await run(queue.shift()); if (!rules) await new Promise(ok => setTimeout(ok, 1500)); } }));
+await Promise.all((process.env.ONE ? [1] : [1, 2, 3]).map(async () => { while (queue.length) { await run(queue.shift()); if (!rules) await new Promise(ok => setTimeout(ok, process.env.ONE ? 5000 : 1500)); } }));
 console.log(`\nNotes read with no mistake: ${score.perfect} of ${cases.length}\nRight bills found: ${score.found} of ${score.expected}\nListed bills that are right: ${score.found} of ${score.listed}\nRight payer: ${score.payer} of ${score.found}\nRight people: ${score.split} of ${score.found}\nRight questions and notes: ${score.extraOk} of ${score.extra}\nMiddle time: ${times.sort((a, b) => a - b)[times.length >> 1]} ms`);
