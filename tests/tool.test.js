@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { totals, shares, questions, toPaise } from '../lib/money.js';
+import { totals, payNow, settledBills, shares, questions, toPaise } from '../lib/money.js';
 import { parseAndCheck, hidePrivate, numbersIn, simpleRules } from '../lib/ai.js';
 import { SAMPLE_NOTES, sampleTrip } from '../sample.js';
 import { canned } from './canned.js';
@@ -31,11 +31,48 @@ test('payments bring everyone to zero, on 200 random trips', () => {
     assert.equal(paid.transfers.length, 0);
   }
 });
-test('sample notes give four questions', () => {
+test('a friend who can pay now never pays too much, on 2000 random trips', () => {
+  let seed = 11; const rnd = n => (seed = seed * 16807 % 2147483647) % n;
+  let checked = 0;
+  for (let k = 0; k < 2000; k++) {
+    const people = ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, 3 + rnd(4));
+    const make = () => { const s = people.filter(() => rnd(2)); return { amount: 1 + rnd(9000), paid_by: people[rnd(people.length)], everyone: !s.length, split_between: s }; };
+    const sure = Array.from({ length: 1 + rnd(6) }, make), late = Array.from({ length: rnd(4) }, make), more = people.filter(() => !rnd(6));
+    // While open, only the payer is known, and sometimes not even that.
+    const open = late.map(b => ({ ...b, amount: null, parked: true, paid_by: rnd(4) ? b.paid_by : null, at_most: rnd(2) ? b.amount + rnd(500) : null }));
+    const today = payNow(people, [...sure, ...open], [], more);
+    // Later the open bills become clear, and the friends marked "may have more" add more bills.
+    const extra = more.map(p => ({ ...make(), paid_by: p }));
+    const end = totals(people, [...sure, ...late, ...extra]);
+    const pays = {};
+    for (const t of today.now) pays[t.from] = (pays[t.from] || 0) + t.paise;
+    for (const [p, v] of Object.entries(pays)) { checked++; assert.ok(-end.per[p].net >= v - late.length - extra.length, `${p} paid too much`); }
+  }
+  assert.ok(checked > 1000);
+});
+test('sample: knowing the most a bill can be lets Dev pay a part, and closes the old bills', () => {
+  const bills = [...trip.bills, ...canned.bills.filter(b => !b.same_as).map(b => b.amount ? b : { ...b, parked: true }), { what: 'Jeep', amount: null, at_most: 4000, paid_by: 'Dev', everyone: true, parked: true }];
+  const r = payNow(trip.people, bills, canned.already_sent);
+  assert.equal(r.now.find(x => x.from === 'Dev').paise, 155800); // 5,318 less 4/5 of (700 + 4,000)
+  const paid = [...canned.already_sent, ...r.now.map(x => ({ from: x.from, to: x.to, amount: x.paise / 100 }))];
+  const done = bs => settledBills(trip.people, bs, totals(trip.people, bs, paid).per).map(b => b.what);
+  assert.ok(['Airport cab', 'Dinner at the beach', 'Scooter rent', 'Lunch', 'Water sports'].every(w => done(bills).includes(w)));
+  const later = bills.map(b => b.parked ? { ...b, parked: false, amount: b.at_most, added: '9' } : b);
+  assert.ok(['Airport cab', 'Dinner at the beach', 'Scooter rent'].every(w => done(later).includes(w)));
+});
+test('sample: two open bills from Dev hold up only Dev', () => {
+  const bills = [...trip.bills, ...canned.bills.filter(b => !b.same_as).map(b => b.amount ? b : { ...b, parked: true }), { what: 'Jeep', amount: null, paid_by: 'Dev', everyone: true, parked: true }];
+  const r = payNow(trip.people, bills, canned.already_sent);
+  assert.deepEqual(r.now.map(x => [x.from, x.paise / 100]), [['Arjun', 3878], ['Meera', 3518], ['Riya', 3218]]);
+  assert.deepEqual(r.wait.map(w => w.name), ['Dev']);
+  const lost = payNow(trip.people, bills.map(b => b.what === 'Jeep' ? { ...b, paid_by: null } : b), canned.already_sent);
+  assert.equal(lost.now.length, 0); assert.equal(lost.open.at(-1).frees, 2);
+});
+test('sample notes give five questions', () => {
   const r = check(canned); assert.ok(r.ok); assert.deepEqual(r.issues, []);
   const bills = r.result.bills.map((b, i) => ({ ...b, id: 'x' + i }));
   const q = questions(ctx.people, bills, r.result.missing.map(m => ({ ...m, id: 'm' })), []);
-  assert.deepEqual(q.map(x => x.kind), ['same', 'check', 'amount', 'missing']);
+  assert.deepEqual(q.map(x => x.kind), ['same', 'check', 'amount', 'missing', 'more']);
 });
 test('a made-up quote is dropped', () => {
   const r = check({ bills: [{ ...canned.bills[0], quote: 'hotel 9000 paid by Dev' }] });

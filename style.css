@@ -72,3 +72,4 @@ dialog::backdrop { background:rgba(20,30,35,.5); }
 .wait i { display:block; width:36px; height:36px; margin:0 auto 16px; border:4px solid var(--line); border-top-color:var(--deep); border-radius:50%; animation:spin 1s linear infinite; }
 @keyframes spin { to { transform:rotate(1turn); } }
 @media (prefers-reduced-motion:reduce) { .wait i { animation-duration:6s; } }
+.row > button { flex:none; white-space:nowrap; }
