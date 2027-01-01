@@ -92,8 +92,9 @@ function about() {
   ${part('check', 'How we tested the AI', `<p>We gave the same 22 test notes to the AI and to a simple rule with no AI.</p>
   <table class="score"><thead><tr><th scope="col"></th><th scope="col">AI</th><th scope="col">No AI</th></tr></thead><tbody>
   <tr><th scope="row">Right bills found</th><td><b>44</b> of 44</td><td>32 of 44</td></tr>
-  <tr><th scope="row">Notes with no mistake</th><td><b>21</b> of 22</td><td>1 of 22</td></tr></tbody></table>
-  <p>The AI's one mistake: it guessed who paid when nobody said. Now it must show the words that say who paid. If it can't, you are asked.</p>
+  <tr><th scope="row">Notes with no mistake</th><td><b>22</b> of 22</td><td>1 of 22</td></tr></tbody></table>
+  <p>Our earlier tests found 4 mistakes. One was that the AI guessed who paid when nobody said. We fixed each one and tested again. These are the new results.</p>
+  <p>For 2 of the notes, the AI was busy and read them on a second try.</p>
   <p class="small soft">Tested on 1 January 2027. We wrote these notes ourselves. They are not from real trips. <a href="https://github.com/syedibrahimquadri/splitwise-mvp#what-testing-the-live-ai-showed-1-january-2027" target="_blank" rel="noopener">See every mistake and fix</a></p>`, true)}
   ${part('info', 'What it does', "<p>After a trip, one missing bill often holds up everyone's money. Paste your messy notes. The tool finds which friends can pay a safe amount today, and who should wait.</p>")}
   ${part('notes', 'What the AI does', '<p>The AI reads your notes and makes a list of bills. It never does the maths. Every bill must match words in your notes. If something is not clear, you are asked.</p>')}

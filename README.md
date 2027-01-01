@@ -68,4 +68,8 @@ Second run, on 22 cases. The simple rule is the one the app uses when the AI is 
 | Right bills found | 44 of 44 | 32 of 44 |
 | Notes read with no mistake | 21 of 22 | 1 of 22 |
 
+Third run, after the fix for who paid: 22 of 22 notes and 44 of 44 bills were right. For 2 of the notes the AI did not answer at first, and read them right on a second try. "Nobody says who paid" was right in 6 of 6 tries that got an answer. Because the AI was sometimes busy, the app now waits 3 seconds and goes through the models once more before it uses the simple rule.
+
+The prompt was changed after seeing these notes fail, so this is not proof for notes it has never seen. Tests with real people come next.
+
 These notes are now part of `tests/live.js`. All the cases were written by Claude, not taken from real users.
