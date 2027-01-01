@@ -126,3 +126,12 @@ test('who paid is asked when no words in the notes show it', () => {
   assert.equal(one({ payer_words: 'i paid' }, 'boat ride was 100').bills[0].paid_by, null);
   assert.equal(one({ payer_words: 'i paid' }, 'boat ride was 100 i paid').bills[0].paid_by, 'A');
 });
+test('when every model is busy, it tries them once more before the simple rule', async t => {
+  Object.assign(process.env, { GEMINI_API_KEY: 'k', RETRY_WAIT_MS: '5' });
+  let n = 0;
+  t.mock.method(globalThis, 'fetch', async () => ++n <= 4 ? new Response('', { status: 503 }) : gemini(JSON.stringify(canned)));
+  let out;
+  const res = { status() { return this; }, json(x) { out = x; } };
+  await handler({ method: 'POST', body: { text: SAMPLE_NOTES, people: trip.people, me: 'Kabir', existing: trip.bills } }, res);
+  assert.equal(out.by, 'ai'); assert.equal(n, 5);
+});

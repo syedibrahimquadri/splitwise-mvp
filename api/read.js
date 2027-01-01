@@ -18,11 +18,13 @@ async function callModel(model, messages, withSchema, ms) {
   });
 }
 
-// Tries the next model if one is busy, slow or missing.
+// Tries the next model if one is busy, slow or missing. If all are busy, it waits a little and goes through them once more.
 async function ask(messages, deadline) {
   let last;
-  for (const [i, model] of MODELS.entries()) {
-    if (i && model === MODELS[i - 1]) await new Promise(ok => setTimeout(ok, 800));
+  const tries = [...MODELS, ...MODELS];
+  for (const [i, model] of tries.entries()) {
+    if (i === MODELS.length) await new Promise(ok => setTimeout(ok, Number(process.env.RETRY_WAIT_MS) || 3000));
+    else if (i && model === tries[i - 1]) await new Promise(ok => setTimeout(ok, 800));
     const left = deadline - Date.now();
     if (left < 4000) break;
     const ms = Math.min(20000, left);
