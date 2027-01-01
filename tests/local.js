@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import handler from '../api/read.js';
 import { canned } from './canned.js';
 if (process.env.CANNED) { process.env.GEMINI_API_KEY = 'x'; globalThis.fetch = async () => new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(canned) }] } }] })); }
-const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png' };
 http.createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   if (path === '/api/read') {

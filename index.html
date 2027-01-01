@@ -4,10 +4,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trip bill maker: who can pay now, who waits</title>
+<title>Trip bill maker (student concept)</title>
 <meta name="description" content="One missing bill should not stop everyone. Paste your messy trip notes and see who can pay now.">
-<meta name="theme-color" content="#212224">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231cc29f'/%3E%3Cpath d='M9 8h14v17l-3.500-2-3.500 2-3.500-2L9 25z' fill='%23fff'/%3E%3Cpath d='M12 13h8M12 17h5' stroke='%230b6b57' stroke-width='2'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
@@ -16,17 +17,17 @@
 <div class="stage">
   <aside class="side">
     <h2 class="name">Who can pay now, who waits</h2>
-    <p>After a trip, one missing bill holds up everyone's money. This tool helps close more bills in 7 days. Tap through the phone, or jump to a step.</p>
+    <p>You went to Goa with 4 friends and paid first. Now they wait to pay you, because some bills are missing. See who can pay you today.</p>
     <ol>
-      <li><button data-step="1"><i>1</i><span><b>Open your trip</b>Some bills are in, some are missing</span></button></li>
-      <li><button data-step="2"><i>2</i><span><b>Paste your notes <em>Add the bill</em></b>Chats, phone notes or card bill lines</span></button></li>
-      <li><button data-step="3"><i>3</i><span><b>Answer questions <em>Agree on the amount</em></b>Only about what is not clear</span></button></li>
-      <li><button data-step="4"><i>4</i><span><b>See who can pay now <em>See, Pay</em></b>Bills that close today, and the rest</span></button></li>
+      <li><button data-step="1"><i>1</i><span><b>Open the Goa trip</b>3 bills are in. Others are missing</span></button></li>
+      <li><button data-step="2"><i>2</i><span><b>Paste the trip chat <em>Add the bill</em></b>The AI finds the bills in it</span></button></li>
+      <li><button data-step="3"><i>3</i><span><b>Answer 2 questions <em>Agree on the amount</em></b>Only about what is not clear</span></button></li>
+      <li><button data-step="4"><i>4</i><span><b>See who can pay now <em>See, Pay</em></b>And what the other bills need</span></button></li>
       <li><button data-step="5"><i>5</i><span><b>Mark who has paid <em>Mark as paid</em></b>Each bill shows its days left out of 7</span></button></li>
     </ol>
-    <p class="legal">Green words: the step this helps, out of the 5 steps to a fully paid bill.</p>
-    <p class="legal">The AI reads your notes live in step 2. Steps 3 to 5 open with a saved AI answer for the sample trip.</p>
-    <p class="legal">A student idea for Splitwise by Syed Ibrahim Quadri. Not made by Splitwise. The sample names and bills are made up. No money is moved and no one is messaged. <a href="#/about">See how we tested the AI</a></p>
+    <button id="next" class="nextbtn" type="button">Start</button>
+    <p class="legal">Green words: which of the 5 steps to a fully paid bill this helps. In step 2 the AI reads live. If you jump to steps 3 to 5, you see a saved AI answer.</p>
+    <p class="legal"><b>Student concept by Syed Ibrahim Quadri. Not made by Splitwise.</b> Names and bills are made up. No money moves. <a href="#/about">How we tested the AI</a></p>
   </aside>
   <div class="phone"><b class="key k1"></b><b class="key k2"></b><b class="key k3"></b><b class="key k4"></b>
   <div class="device">
