@@ -135,3 +135,14 @@ test('when every model is busy, it tries them once more before the simple rule',
   await handler({ method: 'POST', body: { text: SAMPLE_NOTES, people: trip.people, me: 'Kabir', existing: trip.bills } }, res);
   assert.equal(out.by, 'ai'); assert.equal(n, 5);
 });
+test('a stuck AI call is dropped early, and a wrong key is not tried again', async t => {
+  Object.assign(process.env, { GEMINI_API_KEY: 'k', RETRY_WAIT_MS: '5' });
+  const run = async () => { let out; await handler({ method: 'POST', body: { text: 'petrol 900 Sam', people: ['Sam', 'Tara'], me: 'Sam' } }, { status() { return this; }, json(x) { out = x; } }); return out; };
+  const waits = []; t.mock.method(AbortSignal, 'timeout', ms => { waits.push(ms); return new AbortController().signal; });
+  let n = 0;
+  const f = t.mock.method(globalThis, 'fetch', async () => { if (!n++) throw new DOMException('stuck', 'TimeoutError'); return gemini(JSON.stringify({ bills: [] })); });
+  assert.equal((await run()).by, 'ai'); assert.ok(waits[0] < 9000);
+  n = 0; f.mock.mockImplementation(async () => { n++; return new Response('', { status: 403 }); });
+  const out = await run();
+  assert.equal(out.by, 'rules'); assert.equal(out.code, 403); assert.equal(n, 1);
+});
