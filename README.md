@@ -34,7 +34,8 @@ A simple rule can find the number in "lunch ka 2.4k mere card se gaya, dev wasn'
 - `lib/ai.js`: the prompt, the answer format and the checks
 - `lib/money.js`: the maths and the questions
 - `api/read.js`: the server part that calls the AI
-- `index.html`, `app.js`, `style.css`, `sample.js`: the screens
+- `index.html`, `app.js`, `icons.js`, `style.css`: the screens. On a laptop they show inside a phone, with the steps beside it
+- `sample.js`: the made-up trip, and a saved AI answer for jumping to steps 3 to 5
 
 ## Put it live
 

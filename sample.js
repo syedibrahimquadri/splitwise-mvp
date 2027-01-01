@@ -15,3 +15,160 @@ export const SAMPLE_NOTES = `[12/12, 9:14 am] Kabir: villa 18000 for 3 nights, i
 [14/12, 11:02 am] Dev: dudhsagar jeep ride was so much fun 😂
 [14/12, 1:15 pm] Arjun: my cousin still owes me 5000 for his phone
 [14/12, 8:47 pm] Riya: kabir i sent you 3000 already`;
+
+// What the live AI answered for these notes on 1 January 2027. Used only to jump to a later screen without waiting.
+export const SAMPLE_ANSWER = {
+ "bills": [
+  {
+   "what": "Villa",
+   "quote": "villa 18000 for 3 nights, i paid",
+   "currency": "INR",
+   "sure": "sure",
+   "check_why": "",
+   "amount": 18000,
+   "at_most": null,
+   "paid_by": "Kabir",
+   "paid_hint": null,
+   "exact_shares": [],
+   "everyone": true,
+   "split_between": [],
+   "split_hint": [],
+   "split_said": false,
+   "same_as": null
+  },
+  {
+   "what": "Cab from airport",
+   "quote": "cab from airport 1200 i paid",
+   "currency": "INR",
+   "sure": "sure",
+   "check_why": "",
+   "amount": 1200,
+   "at_most": null,
+   "paid_by": "Riya",
+   "paid_hint": null,
+   "exact_shares": [],
+   "everyone": true,
+   "split_between": [],
+   "split_hint": [],
+   "split_said": false,
+   "same_as": "s1"
+  },
+  {
+   "what": "Petrol",
+   "quote": "petrol 900 + toll 240 maine diya",
+   "currency": "INR",
+   "sure": "sure",
+   "check_why": "",
+   "amount": 900,
+   "at_most": null,
+   "paid_by": "Arjun",
+   "paid_hint": null,
+   "exact_shares": [],
+   "everyone": true,
+   "split_between": [],
+   "split_hint": [],
+   "split_said": false,
+   "same_as": null
+  },
+  {
+   "what": "Toll",
+   "quote": "petrol 900 + toll 240 maine diya",
+   "currency": "INR",
+   "sure": "sure",
+   "check_why": "",
+   "amount": 240,
+   "at_most": null,
+   "paid_by": "Arjun",
+   "paid_hint": null,
+   "exact_shares": [],
+   "everyone": true,
+   "split_between": [],
+   "split_hint": [],
+   "split_said": false,
+   "same_as": null
+  },
+  {
+   "what": "Lunch",
+   "quote": "lunch ka 2.4k mere card se gaya, dev wasn't there",
+   "currency": "INR",
+   "sure": "sure",
+   "check_why": "",
+   "amount": 2400,
+   "at_most": null,
+   "paid_by": "Meera",
+   "paid_hint": null,
+   "exact_shares": [],
+   "everyone": false,
+   "split_between": [
+    "Kabir",
+    "Riya",
+    "Arjun",
+    "Meera"
+   ],
+   "split_hint": [],
+   "split_said": true,
+   "same_as": null
+  },
+  {
+   "what": "Water sports",
+   "quote": "water sports 1500 each for me, riya and arjun. i paid for all 3",
+   "currency": "INR",
+   "sure": "check",
+   "check_why": "This exact amount is not written in your notes.",
+   "amount": 4500,
+   "at_most": null,
+   "paid_by": "Kabir",
+   "paid_hint": null,
+   "exact_shares": [],
+   "everyone": false,
+   "split_between": [
+    "Kabir",
+    "Riya",
+    "Arjun"
+   ],
+   "split_hint": [],
+   "split_said": true,
+   "same_as": null
+  },
+  {
+   "what": "Snacks",
+   "quote": "snacks maine liye, 600 or 700, check karna padega",
+   "currency": "INR",
+   "sure": "check",
+   "check_why": "Amount is uncertain as 600 or 700.",
+   "amount": null,
+   "at_most": 700,
+   "paid_by": "Dev",
+   "paid_hint": null,
+   "exact_shares": [],
+   "everyone": true,
+   "split_between": [],
+   "split_hint": [],
+   "split_said": false,
+   "same_as": null
+  }
+ ],
+ "already_sent": [
+  {
+   "from": "Riya",
+   "to": "Kabir",
+   "amount": 3000,
+   "quote": "kabir i sent you 3000 already"
+  }
+ ],
+ "missing": [
+  {
+   "what": "Dudhsagar jeep ride",
+   "why": "The notes mention going on a jeep ride, but there is no cost or bill given.",
+   "quote": "dudhsagar jeep ride was so much fun 😂"
+  }
+ ],
+ "may_have_more": [],
+ "left_out": [
+  {
+   "quote": "my cousin still owes me 5000 for his phone",
+   "why": "This is a personal loan to a cousin, not a shared trip bill."
+  }
+ ],
+ "new_names": []
+};

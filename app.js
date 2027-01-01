@@ -1,7 +1,8 @@
 // The screens: trips, one trip, paste notes, answer questions, totals.
 // Author: Syed Ibrahim Quadri
-import { payNow, settledBills, questions, rupees, toPaise, sharers, isComplete, sameName } from '/lib/money.js';
-import { sampleTrip, SAMPLE_NOTES } from '/sample.js';
+import { payNow, settledBills, questions, rupees, toPaise, shares, sharers, isComplete, sameName } from '/lib/money.js';
+import { sampleTrip, SAMPLE_NOTES, SAMPLE_ANSWER } from '/sample.js';
+import { icon, billIcon } from '/icons.js';
 
 const KEY = 'trip-bill-maker-1';
 const $ = s => document.querySelector(s);
@@ -36,28 +37,62 @@ function splitText(t, b) {
   if (b.everyone || s.length === t.people.length) return b.split_said === false ? `split by all ${t.people.length} (your notes don't say)` : `split by all ${t.people.length}`;
   return s.length ? 'split by ' + s.map(n => whom(t, n)).join(', ') : 'nobody chosen yet';
 }
-const billRow = (t, b, extra = '') => `<li><button class="row" data-act="edit" data-id="${b.id}"><span><b>${esc(b.what)}</b><small>${b.paid_by ? esc(who(t, b.paid_by)) + ' paid' : 'Payer not known'}, ${esc(splitText(t, b))}${extra}</small></span><span class="amt">${b.amount > 0 ? rupees(toPaise(b.amount)) : b.at_most > 0 ? 'Up to ' + rupees(toPaise(b.at_most)) : 'No amount'}<small>Change</small></span></button></li>`;
+const initials = n => esc(n.trim().slice(0, 1).toUpperCase());
+const face = (t, n, state = '') => `<span class="face f${Math.max(0, t.people.indexOf(n)) % 5}" aria-hidden="true">${initials(n)}${state ? `<i class="${state}">${icon(state === 'ok' ? 'check' : 'clock', 12)}</i>` : ''}</span>`;
+const amount = b => b.amount > 0 ? rupees(toPaise(b.amount)) : b.at_most > 0 ? 'Up to ' + rupees(toPaise(b.at_most)) : 'No amount';
 
-const bar = (back, backText, title, sub) => `<header class="bar">${back ? `<a href="${back}">‹ ${esc(backText)}</a>` : ''}<h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</header>`;
-const foot = `<footer><p>A student idea for Splitwise. Not made by Splitwise.</p><p>It never moves money and never messages your friends.</p></footer>`;
+// A bill on the question screen: shows the words it came from.
+const foundRow = (t, b) => `<li><button class="row" data-act="edit" data-id="${b.id}"><span class="ic">${billIcon(b.what)}</span><span class="grow"><b>${esc(b.what)}</b><small>${b.paid_by ? esc(who(t, b.paid_by)) + ' paid' : 'Payer not known'}, ${esc(splitText(t, b))}</small>${b.quote ? `<small class="q">“${esc(b.quote)}”</small>` : ''}</span><span class="amt">${amount(b)}<small>Change</small></span></button></li>`;
+// A bill inside the trip, in the way a bill-split app shows it: date, who paid, and your side of it.
+function billRow(t, b, done) {
+  const d = b.added ? new Date(b.added) : null, mine = isComplete(b, t.people) ? shares(b, t.people)[t.me] || 0 : 0;
+  const side = b.parked || !isComplete(b, t.people) ? ['still open', amount(b), 'wait'] : b.paid_by === t.me ? ['you lent', rupees(toPaise(b.amount) - mine), 'good'] : mine ? ['you borrowed', rupees(mine), 'owe'] : ['not your bill', '', ''];
+  return `<li><button class="row" data-act="edit" data-id="${b.id}" aria-label="Change ${esc(b.what)}"><span class="date">${d ? `${d.toLocaleDateString('en-IN', { month: 'short' })}<b>${d.getDate()}</b>` : ''}</span><span class="ic">${billIcon(b.what)}</span><span class="grow"><b>${esc(b.what)}</b><small>${b.paid_by ? `${esc(who(t, b.paid_by))} paid${b.amount > 0 ? ' ' + amount(b) : ''}` : 'Payer not known'}</small>${done ? `<small class="good tick">${icon('check', 14)} Fully paid</small>` : b.added ? `<small>Added ${ago(b.added)}</small>` : ''}</span><span class="amt ${side[2]}"><small>${side[0]}</small>${side[1]}</span></button></li>`;
+}
+
+const bar = (back, backText, title, sub) => `<header class="bar">${back ? `<a class="back" href="${back}" aria-label="Back to ${esc(backText)}">${icon('back')}</a>` : ''}<div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
+const TABS = [['', 'groups', 'Groups'], ['friends', 'friend', 'Friends'], ['activity', 'activity', 'Activity'], ['about', 'info', 'About']];
+const tabs = on => `<nav class="tabs" aria-label="Main">${TABS.map(([h, i, n]) => `<a href="#/${h}" ${h === on ? 'aria-current="page"' : ''}>${icon(i)}<span>${n}</span></a>`).join('')}</nav>`;
+const net = (v, me = true) => v > 0 ? `${me ? 'you are owed' : 'gets back'} <b class="good">${rupees(v)}</b>` : v < 0 ? `${me ? 'you owe' : 'owes'} <b class="owe">${rupees(-v)}</b>` : 'settled up';
 
 // ---------- Screens ----------
 function home() {
-  app.innerHTML = `${bar('', '', 'Your trips', 'One missing bill should not stop everyone from paying.')}<main>
-  <ul class="list">${trips.map(t => {
-    const r = saved(t), net = r.per[t.me].net;
-    return `<li><a class="row" href="#/t/${t.id}"><span><b>${esc(t.name)}${t.sample ? ' (sample)' : ''}</b><small>${t.people.length} people, ${plural(t.bills.length, 'bill')}</small></span><span class="amt ${net > 0 ? 'good' : ''}">${net === 0 ? 'All square' : rupees(Math.abs(net))}<small>${net > 0 ? 'you get back' : net < 0 ? 'you pay' : ''}</small></span></a></li>`;
-  }).join('')}</ul>
-  <p style="margin-top:20px"><a class="btn main" href="#/new">Add my own trip</a></p>
-  <button class="link" data-act="resetSample">Start the sample trip again</button></main>${foot}`;
+  const all = trips.map(t => [t, saved(t)]), sum = all.reduce((a, [t, r]) => a + r.per[t.me].net, 0);
+  const next = trips.find(t => t.draft) || trips.find(t => t.bills.length && !t.ready);
+  app.innerHTML = `${bar('', '', 'Groups', `Overall, ${net(sum)}`)}<main>
+  ${next ? `<a class="promo" href="#/t/${next.id}/${next.draft ? 'review' : 'paste'}"><span><b>Back from ${esc(next.name.replace(/ trip$/i, ''))}?</b><span>One missing bill should not stop everyone from paying.</span><em>${next.draft ? 'Go on' : 'See who can pay now'} ${icon('next', 16)}</em></span><span class="pfaces">${next.people.filter(p => p !== next.me).slice(-3).map((p, i) => face(next, p, i < 2 ? 'ok' : 'late')).join('')}</span></a>` : ''}
+  <ul class="list">${all.map(([t, r]) => `<li><a class="row" href="#/t/${t.id}"><span class="cover" aria-hidden="true">${icon('plane', 26)}</span><span class="grow"><b>${esc(t.name)}</b><small>${t.bills.length ? net(r.per[t.me].net) : 'no bills yet'}</small>${r.transfers.filter(x => x.from === t.me || x.to === t.me).slice(0, 2).map(x => `<small>${x.to === t.me ? `${esc(x.from)} owes you ${rupees(x.paise)}` : `You owe ${esc(x.to)} ${rupees(x.paise)}`}</small>`).join('')}</span></a></li>`).join('')}</ul>
+  <p class="gap"><a class="btn wide" href="#/new">${icon('plus', 18)} Add my own trip</a></p></main>${tabs('')}`;
+}
+
+function friends() {
+  const sum = {};
+  for (const t of trips) for (const x of saved(t).transfers) { const f = x.to === t.me ? x.from : x.from === t.me ? x.to : null; if (f) (sum[f] ||= { t, v: 0 }).v += x.to === t.me ? x.paise : -x.paise; }
+  const list = Object.entries(sum).sort((a, b) => b[1].v - a[1].v);
+  app.innerHTML = `${bar('', '', 'Friends', 'Across all your trips')}<main>${list.length ? `<ul class="list">${list.map(([n, { t, v }]) => `<li><a class="row" href="#/t/${t.id}">${face(t, n)}<span class="grow"><b>${esc(n)}</b><small>${esc(t.name)}</small></span><span class="amt ${v > 0 ? 'good' : 'owe'}"><small>${v > 0 ? 'owes you' : 'you owe'}</small>${rupees(Math.abs(v))}</span></a></li>`).join('')}</ul>` : '<p class="soft">You are settled up with everyone.</p>'}</main>${tabs('friends')}`;
+}
+
+function activity() {
+  const list = trips.flatMap(t => [...t.bills.filter(b => b.added).map(b => ({ at: b.added, t, ic: billIcon(b.what), text: `<b>${esc(who(t, b.paid_by))}</b> paid for <b>${esc(b.what)}</b>`, v: b.amount })), ...t.payments.filter(p => p.marked).map(p => ({ at: p.marked, t, ic: icon('check'), text: `<b>${esc(who(t, p.from))}</b> paid <b>${esc(whom(t, p.to))}</b> back`, v: p.amount }))]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
+  app.innerHTML = `${bar('', '', 'Activity', 'Newest first')}<main>${list.length ? `<ul class="list">${list.map(a => `<li class="row"><span class="ic">${a.ic}</span><span class="grow"><span>${a.text}</span><small>${esc(a.t.name)}, ${ago(a.at)}</small></span><span class="amt">${rupees(toPaise(a.v))}</span></li>`).join('')}</ul>` : '<p class="soft">Nothing here yet.</p>'}</main>${tabs('activity')}`;
+}
+
+function about() {
+  app.innerHTML = `${bar('', '', 'About', 'Who can pay now, who waits')}<main>
+  <h2>What it does</h2><p>After a trip, one missing bill often holds up everyone's money. Paste your messy notes. The tool finds which friends can pay a safe amount today, and who should wait.</p>
+  <h2>What the AI does</h2><p>The AI reads your notes and makes a list of bills. It never does the maths. Every bill must match words in your notes. If something is not clear, you are asked.</p>
+  <h2>What it never does</h2><p>It never moves money. It never asks for bank details. It never messages your friends.</p>
+  <h2>Your notes</h2><p>Google's AI reads them. We don't save them on our side. Your trips stay only in this browser.</p>
+  <p class="gap"><button class="wide" data-act="resetSample">Start the sample trip again</button></p>
+  <p class="small soft">A student idea for Splitwise by Syed Ibrahim Quadri. Not made by Splitwise. The sample names and bills are made up.</p></main>${tabs('about')}`;
 }
 
 function newTrip() {
-  app.innerHTML = `${bar('#/', 'Trips', 'Add my own trip')}<main><form id="newForm" novalidate>
+  app.innerHTML = `${bar('#/', 'Groups', 'Add my own trip')}<main><form id="newForm" novalidate>
   <label for="tn">Trip name</label><input id="tn" type="text" maxlength="40" placeholder="Ooty trip" autocomplete="off">
   <label for="me">Your name</label><p class="hint" id="meh">Write it as it shows in your notes or chat.</p><input id="me" type="text" maxlength="30" aria-describedby="meh" autocomplete="off">
   <label for="fr">Friends on the trip</label><p class="hint" id="frh">Put a comma between names. Don't write your own name here. Short names are fine.</p><input id="fr" type="text" maxlength="600" placeholder="Riya, Arjun, Meera" aria-describedby="frh" autocomplete="off">
-  <p class="err" id="formErr" role="alert"></p><button class="main">Next</button></form></main>${foot}`;
+  <p class="err" id="formErr" role="alert"></p><button class="main">Next</button></form></main>`;
   $('#newForm').onsubmit = e => {
     e.preventDefault();
     const clean = s => s.replace(/[<>\n]/g, ' ').trim().slice(0, 30);
@@ -73,24 +108,25 @@ function newTrip() {
 }
 
 function trip(t) {
-  const r = saved(t), net = r.per[t.me].net;
+  const r = saved(t), mine = r.per[t.me].net;
   const marked = t.payments.filter(p => p.marked);
   const settled = t.bills.length > 0 && !r.transfers.length && !t.draft && !r.waiting.length;
   const done = t.ready ? settledBills(t.people, t.bills, r.per) : [];
   const first = t.bills.map(b => b.added).filter(Boolean).sort()[0];
   const lastPaid = marked.map(p => p.marked).sort().pop();
-  const sub = !t.bills.length ? 'No bills yet' : net > 0 ? `You get back <b>${rupees(net)}</b>${t.ready && !r.waiting.length ? '' : ' so far'}` : net < 0 ? `You pay <b>${rupees(-net)}</b>${t.ready && !r.waiting.length ? '' : ' so far'}` : 'You are all square';
-  app.innerHTML = `${bar('#/', 'Trips', t.name, sub)}<main>
-  ${t.draft ? `<section class="card go"><h2>You have a trip bill to finish</h2><p>${openQuestions(t).length ? plural(openQuestions(t).length, 'question') + ' left.' : 'All questions are answered.'}</p><a class="btn main" href="#/t/${t.id}/review">Go on</a></section>` : ''}
-  ${settled ? `<section class="card go"><h2>Everyone has paid</h2><p>${lastPaid && first ? `Done ${Math.round((new Date(lastPaid) - new Date(first)) / 864e5) < 1 ? 'on the same day the first bill was added' : plural(Math.round((new Date(lastPaid) - new Date(first)) / 864e5), 'day') + ' after the first bill was added'}.` : 'No money is left to pay.'}</p></section>`
+  const sub = !t.bills.length ? 'No bills yet' : mine > 0 ? `You are owed <b>${rupees(mine)}</b>${t.ready && !r.waiting.length ? '' : ' so far'}` : mine < 0 ? `You owe <b>${rupees(-mine)}</b>${t.ready && !r.waiting.length ? '' : ' so far'}` : 'You are settled up';
+  app.innerHTML = `<header class="hero"><a class="back" href="#/" aria-label="Back to Groups">${icon('back')}</a><span class="cover" aria-hidden="true">${icon('plane', 30)}</span><h1>${esc(t.name)}</h1><p>${sub}</p>
+  <div class="faces">${t.people.map(p => face(t, p)).join('')}<span>${t.people.length} people</span></div></header><main>
+  <div class="pills"><button data-act="addBill">${icon('plus', 16)} Add a bill</button><a class="btn" href="#/t/${t.id}/paste">${icon('notes', 16)} Paste notes</a>${t.ready && !t.draft ? `<a class="btn" href="#/t/${t.id}/total">Why these amounts?</a>` : ''}</div>
+  ${t.draft ? `<section class="card go"><h2>You have questions to finish</h2><p>${openQuestions(t).length ? plural(openQuestions(t).length, 'question') + ' left.' : 'All questions are answered.'}</p><a class="btn main" href="#/t/${t.id}/review">Go on</a></section>` : ''}
+  ${settled ? `<section class="card go done">${icon('check', 32)}<h2>Everyone has paid</h2><p>${lastPaid && first ? `Done ${daysSince(first) - daysSince(lastPaid) < 1 ? 'on the same day the first bill was added' : plural(daysSince(first) - daysSince(lastPaid), 'day') + ' after the first bill was added'}.` : 'No money is left to pay.'}</p></section>`
     : t.draft ? '' : t.ready ? payBlock(t, r, true)
-    : `<section class="card go"><h2>Is a missing bill holding up your money?</h2><p>${t.bills.length ? `${plural(t.bills.length, 'bill')} added. Some friends wait to pay until every bill is in.` : 'Add all your bills in one go.'} Paste your chat or notes. See who can pay now and who should wait.</p><a class="btn main" href="#/t/${t.id}/paste">Find out who can pay now</a></section>`}
-  ${t.ready && !t.draft ? `<p style="margin-top:16px"><a class="btn" href="#/t/${t.id}/total">Why these amounts?</a></p>` : ''}
-  ${marked.length ? `<h2>Marked as paid</h2><ul class="list">${t.payments.map((p, i) => p.marked ? `<li class="row"><span>${esc(who(t, p.from))} paid ${esc(whom(t, p.to))}</span><span class="amt">${rupees(toPaise(p.amount))}<small><button class="link" data-act="undoPaid" data-i="${i}">Undo</button></small></span></li>` : '').join('')}</ul>` : ''}
-  ${t.bills.length ? `<h2>Bills</h2>${t.ready && !t.draft ? `<p class="soft">${done.length} of ${t.bills.length} bills fully paid</p>` : ''}<ul class="list">${t.bills.slice().sort((a, b) => (b.added || '9').localeCompare(a.added || '9')).map(b => billRow(t, b, b.added ? `. Added ${ago(b.added)}${done.includes(b) ? '. <b class="good">Fully paid</b>' : ''}` : '. Still open')).join('')}</ul>` : ''}
-  ${t.ready && !t.draft ? `<p style="margin-top:16px"><a class="btn" href="#/t/${t.id}/paste">Add more notes</a></p>` : ''}
-  <button class="link" data-act="removeTrip">Remove this trip</button></main>${foot}`;
+    : `<section class="card go"><h2>Is a missing bill holding up your money?</h2><p>Some friends wait to pay until every bill is in. Paste your chat or notes, and see who can pay now.</p><a class="btn main" href="#/t/${t.id}/paste">See who can pay now</a></section>`}
+  ${t.bills.length ? `<div class="headrow"><h2>Bills</h2>${t.ready && !t.draft ? `<span>${done.length} of ${t.bills.length} fully paid</span>` : ''}</div><ul class="list">${t.bills.slice().sort((a, b) => (b.added || '9').localeCompare(a.added || '9')).map(b => billRow(t, b, done.includes(b))).join('')}</ul>` : ''}
+  ${marked.length ? `<h2>Marked as paid</h2><ul class="list">${t.payments.map((p, i) => p.marked ? `<li class="row">${face(t, p.from)}<span class="grow"><b>${esc(who(t, p.from))} paid ${esc(whom(t, p.to))}</b><small>${rupees(toPaise(p.amount))}, ${ago(p.marked)}</small></span><button class="link" data-act="undoPaid" data-i="${i}">Undo</button></li>` : '').join('')}</ul>` : ''}
+  <p class="gap"><button class="link" data-act="removeTrip">Remove this trip</button></p></main>${tabs('')}`;
 }
+
 // The heart of the tool: who can pay now, who should wait, and what they wait for.
 const names = (t, l) => l.map(n => whom(t, n)).join(', ').replace(/, ([^,]*)$/, ' and $1');
 const cap = x => x[0].toUpperCase() + x.slice(1);
@@ -106,23 +142,26 @@ function waitWhy(t, w) {
 }
 function payBlock(t, r, mark) {
   const open = r.waiting.length || r.wait.length || mayHave(t).length;
-  return `<section class="card go"><h2>${payTitle(t, r)}</h2>
-  ${r.now.length ? `<p>${open ? 'These amounts are safe. A late bill can add a little later, but nobody here pays too much today.' : 'Every bill is in.'}${mark ? ' When a friend pays, mark it here.' : ''}</p>
-  <ul class="list">${r.now.map((x, i) => `<li class="row"><span><b>${esc(who(t, x.from))} ${x.from === t.me ? 'pay' : 'pays'} ${esc(whom(t, x.to))}</b>${mark ? rupees(x.paise) + ' ' : ''}${r.wait.some(w => w.name === x.from) ? '<small>A safe part. The rest waits.</small>' : ''}</span>${mark ? `<button data-act="markPaid" data-i="${i}">Mark as paid</button>` : `<span class="amt">${rupees(x.paise)}</span>`}</li>`).join('')}</ul>` : `<p>${r.wait.length ? t.payments.some(p => p.marked) ? 'Only the open bills below are left.' : 'Clear the open bills below first.' : 'All is even for now.'}</p>`}</section>
-  ${r.wait.length ? `<section class="card ask"><h2>${esc(cap(names(t, r.wait.map(w => w.name))))} should wait${r.wait.every(w => w.safe) ? ' with the rest' : ''}</h2><ul class="list">${r.wait.map(w => `<li class="row"><span>${r.wait.length > 1 ? `<b>${esc(who(t, w.name))}</b>` : ''}${waitWhy(t, w)} That can make today's ${rupees(w.owed)} smaller${w.safe ? `, so only ${rupees(w.safe)} is safe now` : ''}.</span></li>`).join('')}</ul></section>` : ''}
-  ${r.open.length ? `<h2>What is still open</h2><ul class="list">${r.open.map(o => { const held = o.known ? r.wait.filter(w => w.name === o.bill.paid_by).map(w => w.name) : []; return `<li class="row"><span><b>${esc(o.bill.what)}</b><small>${o.known ? (held.length ? `Holds up only ${esc(names(t, held))}.` : 'Holds up nobody.') : o.frees ? `Holds up everyone. Find out who paid, and at least ${o.frees} ${o.frees === 1 ? 'friend' : 'friends'} can pay now.` : 'We need to know who paid.'}</small></span><button data-act="edit" data-id="${o.bill.id}">Fill in</button></li>`; }).join('')}</ul>` : ''}
-  ${mayHave(t).length ? `<h2>May have more bills</h2><ul class="list">${mayHave(t).map(n => `<li class="row"><span>${esc(who(t, n))}</span><button data-act="allIn" data-v="${esc(n)}">No more bills</button></li>`).join('')}</ul>` : ''}`;
+  const now = r.now.reduce((a, x) => a + x.paise, 0), all = r.transfers.reduce((a, x) => a + x.paise, 0);
+  const part = n => r.wait.some(w => w.name === n);
+  return `<section class="card pay">${r.now.length ? `<p class="big">${rupees(now)}</p><p class="bigsub">can be paid today${all > now ? `. ${rupees(all - now)} waits.` : '.'}</p>
+  <div class="meter" role="img" aria-label="${Math.round(now / all * 100)} percent can be paid today"><i style="width:${Math.round(now / all * 100)}%"></i></div>
+  <h2>${payTitle(t, r)}</h2><ul class="list">${r.now.map((x, i) => `<li class="row">${face(t, x.from, part(x.from) ? 'late' : 'ok')}<span class="grow"><b>${esc(who(t, x.from))} ${x.from === t.me ? 'pay' : 'pays'} ${esc(whom(t, x.to))}</b><small>${mark ? `<strong>${rupees(x.paise)}</strong> ` : ''}${part(x.from) ? 'A safe part. The rest waits.' : open ? 'All they owe so far' : ''}</small></span>${mark ? `<button data-act="markPaid" data-i="${i}">Mark paid</button>` : `<span class="amt">${rupees(x.paise)}</span>`}</li>`).join('')}</ul>
+  <p class="small soft">${open ? 'These amounts are safe for the bills we know about. A late bill can add a little later, but nobody here pays too much today.' : 'Every bill is in.'}</p>` : `<h2>${payTitle(t, r)}</h2><p>${r.wait.length ? (t.payments.some(p => p.marked) ? 'Only the open bills below are left.' : 'Clear the open bills below first.') : 'All is even for now.'}</p>`}</section>
+  ${r.wait.length ? `<section class="card ask"><h2>${icon('clock', 20)} ${esc(cap(names(t, r.wait.map(w => w.name))))} should wait${r.wait.every(w => w.safe) ? ' with the rest' : ''}</h2>${r.wait.map(w => `<p>${r.wait.length > 1 ? `<b>${esc(who(t, w.name))}:</b> ` : ''}${waitWhy(t, w)} That can make today's ${rupees(w.owed)} smaller${w.safe ? `, so only ${rupees(w.safe)} is safe now` : ''}.</p>`).join('')}</section>` : ''}
+  ${r.open.length ? `<h2>Still open</h2><ul class="list">${r.open.map(o => { const held = o.known ? r.wait.filter(w => w.name === o.bill.paid_by).map(w => w.name) : []; return `<li class="row"><span class="ic">${billIcon(o.bill.what)}</span><span class="grow"><b>${esc(o.bill.what)}</b><small>${o.bill.at_most > 0 ? amount(o.bill) + '. ' : ''}${o.known ? (held.length ? `Holds up only ${esc(names(t, held))}.` : 'Holds up nobody.') : o.frees ? `Holds up everyone. Find out who paid, and at least ${o.frees} ${o.frees === 1 ? 'friend' : 'friends'} can pay now.` : 'We need to know who paid.'}</small></span><button data-act="edit" data-id="${o.bill.id}">Fill in</button></li>`; }).join('')}</ul>` : ''}
+  ${mayHave(t).length ? `<h2>May have more bills</h2><ul class="list">${mayHave(t).map(n => `<li class="row">${face(t, n, 'late')}<span class="grow">${esc(who(t, n))}</span><button data-act="allIn" data-v="${esc(n)}">No more bills</button></li>`).join('')}</ul>` : ''}`;
 }
 
 function paste(t) {
-  if (busy === t.id) { app.innerHTML = `${bar('', '', t.name)}<main><div class="wait" role="status"><i></i><b>Reading your notes…</b><p class="soft">This takes a few seconds.</p></div></main>`; return; }
+  if (busy === t.id) { app.innerHTML = `${bar('', '', t.name)}<main><div class="load" role="status"><i></i><b>Reading your notes…</b><p class="soft">This takes a few seconds.</p></div></main>`; return; }
   app.innerHTML = `${bar(`#/t/${t.id}`, t.name, 'Paste your notes')}<main><form id="pasteForm">
-  <p>${esc(t.people.map(n => whom(t, n)).join(', ').replace(/^y/, 'Y'))} went on this trip.</p>
+  <div class="faces">${t.people.map(p => face(t, p)).join('')}</div><p class="small soft">${esc(cap(names(t, t.people)))}</p>
   <label for="notes">Chat messages, phone notes or card bill lines</label><p class="hint" id="nh">Messy is fine. English, Hindi or a mix is fine.</p>
   <textarea id="notes" maxlength="12000" aria-describedby="nh" placeholder="villa 18000 i paid&#10;petrol 900 Arjun&#10;lunch 2.4k, Dev wasn't there">${esc(t.text || '')}</textarea>
   ${t.sample ? '<p><button type="button" data-act="sampleNotes">Use sample notes</button></p>' : ''}
   <p class="small soft">Google's AI reads these notes. We don't save them on our side, and we hide phone and card numbers first. Please don't paste anything secret.</p>
-  <p class="err" id="formErr" role="alert">${esc(t.error || '')}</p><button class="main">Find out who can pay now</button></form></main>${foot}`;
+  <p class="err" id="formErr" role="alert">${esc(t.error || '')}</p><button class="main">See who can pay now</button></form></main>`;
   $('#pasteForm').onsubmit = e => { e.preventDefault(); read(t, $('#notes').value); };
 }
 
@@ -163,17 +202,17 @@ function review(t) {
   ${d.by === 'rules' ? `<p class="note"><b>${esc(d.why)}</b> So we made a simple list from the lines with numbers. Please check each one. <button class="link" data-act="again">Throw this away and paste again</button></p>` : ''}
   ${d.dropped ? `<p class="note">We left out ${plural(d.dropped, 'bill')} because we could not find the words in your notes. Please check that nothing is missing.</p>` : ''}
   ${q ? ask(t, q) : `<section class="card go"><h2>${not.length ? `${plural(not.length, 'bill')} still open. That is fine.` : 'Every bill is in'}</h2><p>${not.length ? 'One open bill should not stop everyone.' : 'Now see what each friend pays.'}</p><a class="btn main" href="#/t/${t.id}/total">See who can pay now</a></section>`}
-  ${not.length ? `<h2>Still open</h2><ul class="list">${not.map(b => billRow(t, b)).join('')}</ul>` : ''}
+  ${not.length ? `<h2>Still open</h2><ul class="list">${not.map(b => foundRow(t, b)).join('')}</ul>` : ''}
   <h2>Bills from your notes (${inTotal.length})</h2>
-  ${inTotal.length ? `<ul class="list">${inTotal.map(b => billRow(t, b, b.quote ? `<br>From your notes: <q>${esc(b.quote)}</q>` : '')).join('')}</ul>` : '<p class="soft">None yet. Answer the questions first.</p>'}
-  ${d.already_sent.length ? `<h2>Already paid back</h2><ul class="list">${d.already_sent.map((s, i) => `<li class="row"><span><b>${esc(who(t, s.from))} sent ${esc(whom(t, s.to))} ${rupees(toPaise(s.amount))}</b><small>From your notes: <q>${esc(s.quote)}</q></small></span><button data-act="dropSent" data-i="${i}">Remove</button></li>`).join('')}</ul>` : ''}
+  ${inTotal.length ? `<ul class="list">${inTotal.map(b => foundRow(t, b)).join('')}</ul>` : '<p class="soft">None yet. Answer the questions first.</p>'}
+  ${d.already_sent.length ? `<h2>Already paid back</h2><ul class="list">${d.already_sent.map((s, i) => `<li class="row">${face(t, s.from)}<span class="grow"><b>${esc(who(t, s.from))} sent ${esc(whom(t, s.to))} ${rupees(toPaise(s.amount))}</b><small>From your notes: <q>${esc(s.quote)}</q></small></span><button data-act="dropSent" data-i="${i}">Remove</button></li>`).join('')}</ul>` : ''}
   ${d.left_out.length ? `<h2>Left out on purpose</h2><ul class="list">${d.left_out.map(l => `<li class="row"><span><q>${esc(l.quote)}</q><small style="display:block">${esc(l.why)}</small></span></li>`).join('')}</ul>` : ''}
   <p class="row2" style="margin-top:20px"><button data-act="addBill">Add a bill by hand</button><a class="btn" href="#/t/${t.id}/paste">Add more notes</a></p>
-  <button class="link" data-act="throwDraft">Throw this list away</button></main>${foot}`;
+  <button class="link" data-act="throwDraft">Throw this list away</button></main>`;
 }
 
 function ask(t, q) {
-  const chips = act => `<div class="chips">${t.people.map(p => `<button data-act="${act}" data-v="${esc(p)}">${esc(who(t, p))}</button>`).join('')}</div>`;
+  const chips = act => `<div class="chips">${t.people.map(p => `<button data-act="${act}" data-v="${esc(p)}">${face(t, p)}${esc(who(t, p))}</button>`).join('')}</div>`;
   const money = (label, act) => `<form class="money" data-form="${act}"><input type="number" inputmode="decimal" min="1" max="9999999" step="0.01" aria-label="${esc(label)}" placeholder="Amount in ₹"><button>Save</button></form>`;
   const later = '<button class="link" data-act="later">I don\'t know yet</button>';
   const body = {
@@ -194,16 +233,16 @@ function total(t) {
   if (openQuestions(t).length) return go(`#/t/${t.id}/review`);
   const r = result(t), waits = r.wait.map(w => w.name);
   const friends = [...t.people].sort((a, b) => r.per[a].net - r.per[b].net);
-  app.innerHTML = `${bar(t.draft ? `#/t/${t.id}/review` : `#/t/${t.id}`, t.draft ? 'Bills' : t.name, payTitle(t, r), `${t.people.length} people spent ${rupees(r.total)}${r.waiting.length ? ' so far' : ''}`)}<main>
+  app.innerHTML = `${bar(t.draft ? `#/t/${t.id}/review` : `#/t/${t.id}`, t.draft ? 'Bills' : t.name, 'Who can pay now', `${t.people.length} people spent ${rupees(r.total)}${r.waiting.length ? ' so far' : ''}`)}<main>
   ${payBlock(t, r, false)}
   <h2>Why this amount?</h2><p class="soft small">Tap a name to see every bill behind it.</p>
-  ${friends.map(p => { const x = r.per[p]; return `<details><summary><span><b>${esc(who(t, p))}</b><u>See the bills</u></span><span class="amt ${x.net > 0 ? 'good' : ''}">${rupees(Math.abs(x.net))}<br><small>${x.net > 0 ? (p === t.me ? 'get back' : 'gets back') : x.net < 0 ? waits.includes(p) ? 'not final' : 'to pay' : 'all square'}</small></span></summary>
+  ${friends.map(p => { const x = r.per[p]; return `<details><summary>${face(t, p)}<span class="grow"><b>${esc(who(t, p))}</b><u>See the bills</u></span><span class="amt ${x.net > 0 ? 'good' : ''}">${rupees(Math.abs(x.net))}<br><small>${x.net > 0 ? (p === t.me ? 'get back' : 'gets back') : x.net < 0 ? waits.includes(p) ? 'not final' : 'to pay' : 'all square'}</small></span></summary>
   <table>${x.lines.map(l => `<tr><td>${esc(l.what)} <small>${l.exact ? 'own amount' : l.ways === 1 ? 'only for ' + esc(whom(t, p)) : `${rupees(l.of)} ÷ ${l.ways}`}</small></td><td>${rupees(l.share)}</td></tr>`).join('')}
   <tr class="sum"><td>${p === t.me ? 'Your' : 'Their'} part of the trip</td><td>${rupees(x.share)}</td></tr>
   ${x.paid ? `<tr><td>Paid for bills</td><td>− ${rupees(x.paid)}</td></tr>` : ''}${x.sent ? `<tr><td>Already sent to friends</td><td>− ${rupees(x.sent)}</td></tr>` : ''}${x.got ? `<tr><td>Already got from friends</td><td>+ ${rupees(x.got)}</td></tr>` : ''}
   <tr class="sum"><td>${x.net > 0 ? 'Gets back' : 'Still to pay'}</td><td>${rupees(Math.abs(x.net))}</td></tr></table></details>`; }).join('')}
   <p style="margin-top:20px">${t.draft ? '<button class="main" data-act="saveDraft">Save, and mark who has paid</button>' : ''}</p>
-  <button data-act="copy" style="width:100%">Copy the total as text</button><p class="small soft" style="margin-top:8px">You decide where to paste it. This tool sends nothing.</p></main>${foot}`;
+  <button data-act="copy" style="width:100%">Copy the total as text</button><p class="small soft" style="margin-top:8px">You decide where to paste it. This tool sends nothing.</p></main>`;
 }
 
 function totalText(t) {
@@ -244,10 +283,23 @@ function openSheet(t, b) {
     Object.assign(b, { what, amount: amount || null, at_most: open ? amount || b.at_most || null : null, paid_by: $('#bp').value || null, currency: 'INR', sure: 'sure', parked: open, same_as: null, split_said: true });
     if (!same || !b.exact_shares?.length) Object.assign(b, { exact_shares: [], everyone: people.length === t.people.length, split_between: people.length === t.people.length ? [] : people });
     if (!open && t.bills.includes(b)) b.added ||= new Date().toISOString(); // its 7 days start when the bill is complete
-    if (isNew) { b.id = uid(); t.draft.bills.push(b); }
+    if (isNew) { b.id = uid(); if (t.draft) t.draft.bills.push(b); else t.bills.push({ ...b, added: open ? null : new Date().toISOString() }); }
     sheet.close(); save(); render();
   };
-  sheet.showModal();
+  place(); sheet.showModal();
+}
+
+// Moves the bills from the question screen into the trip.
+function keep(t) {
+  const now = new Date().toISOString(), d = t.draft;
+  for (const b of d.bills) {
+    const full = isComplete(b, t.people) && ready(b) && !b.parked;
+    t.bills.push({ id: b.id, what: b.what, amount: full ? b.amount : null, at_most: full ? null : b.at_most || null, paid_by: b.paid_by, everyone: b.everyone, split_between: b.split_between || [], exact_shares: full ? b.exact_shares || [] : [], parked: !full, added: full ? now : null });
+  }
+  t.payments.push(...d.already_sent.map(({ from, to, amount }) => ({ from, to, amount })));
+  t.more = d.more || [];
+  delete t.draft;
+  t.ready = true;
 }
 
 // ---------- Actions ----------
@@ -260,21 +312,11 @@ const acts = {
   throwDraft(t) { if (confirm('Throw away this list? Bills already saved in the trip will stay.')) { delete t.draft; save(); go(`#/t/${t.id}`); } },
   again(t) { delete t.draft; save(); go(`#/t/${t.id}/paste`); },
   dropSent(t, el) { t.draft.already_sent.splice(+el.dataset.i, 1); save(); render(); },
-  saveDraft(t) {
-    const now = new Date().toISOString(), d = t.draft;
-    for (const b of d.bills) {
-      const full = isComplete(b, t.people) && ready(b) && !b.parked;
-      t.bills.push({ id: b.id, what: b.what, amount: full ? b.amount : null, at_most: full ? null : b.at_most || null, paid_by: b.paid_by, everyone: b.everyone, split_between: b.split_between || [], exact_shares: full ? b.exact_shares || [] : [], parked: !full, added: full ? now : null });
-    }
-    t.payments.push(...d.already_sent.map(({ from, to, amount }) => ({ from, to, amount })));
-    t.more = d.more || [];
-    delete t.draft;
-    t.ready = true; save(); go(`#/t/${t.id}`);
-  },
+  saveDraft(t) { keep(t); save(); go(`#/t/${t.id}`); },
   markPaid(t, el) { const x = saved(t).now[+el.dataset.i]; if (x) t.payments.push({ from: x.from, to: x.to, amount: x.paise / 100, marked: new Date().toISOString() }); save(); render(); say('Marked as paid'); },
   allIn(t, el) { const d = t.draft || t; d.more = (d.more || []).filter(n => n !== el.dataset.v); save(); render(); },
   undoPaid(t, el) { t.payments.splice(+el.dataset.i, 1); save(); render(); },
-  async copy(t, el) { try { await navigator.clipboard.writeText(totalText(t)); el.textContent = 'Copied'; say('Copied'); } catch { sheet.innerHTML = `<label for="ct">Copy this text</label><textarea id="ct" readonly>${esc(totalText(t))}</textarea><button class="main" id="cx">Close</button>`; $('#cx').onclick = () => sheet.close(); sheet.showModal(); $('#ct').select(); } }
+  async copy(t, el) { try { await navigator.clipboard.writeText(totalText(t)); el.textContent = 'Copied'; say('Copied'); } catch { sheet.innerHTML = `<label for="ct">Copy this text</label><textarea id="ct" readonly>${esc(totalText(t))}</textarea><button class="main" id="cx">Close</button>`; $('#cx').onclick = () => sheet.close(); sheet.showModal(); $('#ct').select(); place(); } }
 };
 // Answers to the question on top of the list. Each one changes the bill by a fixed rule.
 const answers = {
@@ -302,8 +344,39 @@ function answer(t, fn) {
   fn(q);
   if (q.kind === 'most' || !q.bill?.parked) t.draft.done.push(q.id);
   save(); render();
-  const h = $('#ask h2') || $('main .card h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  const h = $('#ask h2') || $('main .card h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); toTop(); }
 }
+
+// On a laptop the small window opens inside the phone.
+function place() { const d = $('.screen').getBoundingClientRect(); const on = matchMedia('(min-width:900px)').matches; sheet.style.cssText = on ? `margin:0;left:${d.left + 12}px;width:${d.width - 24}px;top:${d.top + 60}px;max-height:${d.height - 90}px` : ''; }
+const toTop = () => { $('.screen').scrollTop = 0; window.scrollTo(0, 0); };
+
+// ---------- The steps beside the phone ----------
+// Steps 3 to 5 use a saved AI answer for the sample trip, so a visitor can jump there at once.
+function jump(step) {
+  const t = sampleTrip();
+  trips = [t, ...trips.filter(x => !x.sample)];
+  if (step === 2) t.text = SAMPLE_NOTES;
+  if (step > 2) {
+    t.draft = structuredClone({ ...SAMPLE_ANSWER, done: [], more: [], by: 'ai', dropped: 0 });
+    for (const b of [...t.draft.bills, ...t.draft.missing]) b.id = uid();
+  }
+  if (step > 3) {
+    const d = t.draft;
+    d.bills = d.bills.filter(b => !b.same_as);
+    for (const b of d.bills) if (b.amount) b.sure = 'sure'; else b.parked = true;
+    d.bills.push({ id: uid(), what: d.missing[0].what, quote: d.missing[0].quote, amount: null, at_most: 4000, currency: 'INR', paid_by: 'Dev', everyone: true, split_between: [], exact_shares: [], sure: 'sure', same_as: null, parked: true });
+    d.done = ['more', ...d.missing.map(m => m.id)];
+  }
+  if (step > 4) keep(t);
+  save(); go(['', '#/', '#/t/sample/paste', '#/t/sample/review', '#/t/sample/total', '#/t/sample'][step]);
+}
+function markStep() {
+  const [, page, , sub] = location.hash.split('/'), t = current();
+  const n = page !== 't' ? 1 : sub === 'paste' ? 2 : sub === 'review' ? 3 : sub === 'total' ? 4 : t?.ready ? 5 : 1;
+  document.querySelectorAll('[data-step]').forEach(b => +b.dataset.step === n ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+}
+document.querySelector('.side').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) jump(+b.dataset.step); });
 
 const current = () => trips.find(t => t.id === location.hash.split('/')[2]);
 app.addEventListener('click', e => {
@@ -331,10 +404,9 @@ app.addEventListener('submit', e => {
 
 function render() {
   const [, page, id, sub] = location.hash.split('/');
-  if (page === 'new') return newTrip();
   const t = page === 't' && trips.find(x => x.id === id);
-  if (!t) return home();
-  ({ paste, review, total }[sub] || trip)(t);
+  if (t) ({ paste, review, total }[sub] || trip)(t); else ({ new: newTrip, friends, activity, about }[page] || home)();
+  markStep();
 }
-addEventListener('hashchange', () => { if (sheet.open) sheet.close(); render(); window.scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (sheet.open) sheet.close(); render(); toTop(); });
 render();

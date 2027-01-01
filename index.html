@@ -4,14 +4,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trip bill maker</title>
-<meta name="description" content="Paste your messy trip notes. Get one clear total for every friend.">
+<title>Trip bill maker: who can pay now, who waits</title>
+<meta name="description" content="One missing bill should not stop everyone. Paste your messy trip notes and see who can pay now.">
 <meta name="theme-color" content="#1cc29f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231cc29f'/%3E%3Cpath d='M9 8h14v17l-3.500-2-3.500 2-3.500-2L9 25z' fill='%23fff'/%3E%3Cpath d='M12 13h8M12 17h5' stroke='%230b6b57' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div id="app" class="phone"><p class="pad">Opening…</p></div>
+<div class="stage">
+  <aside class="side">
+    <h2 class="name">Who can pay now, who waits</h2>
+    <p>After a trip, one missing bill holds up everyone's money. This tool finds who can pay a safe amount today. Tap through the phone, or jump to a step.</p>
+    <ol>
+      <li><button data-step="1"><i>1</i><span><b>Open your trip</b>Some bills are in, some are missing</span></button></li>
+      <li><button data-step="2"><i>2</i><span><b>Paste your notes</b>Chats, phone notes or card bill lines</span></button></li>
+      <li><button data-step="3"><i>3</i><span><b>Answer short questions</b>Only about what is not clear</span></button></li>
+      <li><button data-step="4"><i>4</i><span><b>See who can pay now</b>Safe amounts today, and who should wait</span></button></li>
+      <li><button data-step="5"><i>5</i><span><b>Mark who has paid</b>Watch the bills close one by one</span></button></li>
+    </ol>
+    <p class="legal">The AI reads your notes live in step 2. Steps 3 to 5 open with a saved AI answer for the sample trip.</p>
+    <p class="legal">A student idea for Splitwise by Syed Ibrahim Quadri. Not made by Splitwise. The sample names and bills are made up. No money is moved and no one is messaged.</p>
+  </aside>
+  <div class="device">
+    <div class="status" aria-hidden="true"><span>9:41</span><span>5G</span></div>
+    <div class="screen" id="app"><p class="pad">Opening…</p></div>
+  </div>
+</div>
 <dialog id="sheet"></dialog>
 <div id="live" class="sr" aria-live="polite"></div>
 <noscript>This tool needs JavaScript.</noscript>
