@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { totals, payNow, settledBills, closing, daysLeft, shares, questions, toPaise } from '../lib/money.js';
+import { totals, payNow, settledBills, closing, daysLeft, tidy, shares, questions, toPaise } from '../lib/money.js';
 import { parseAndCheck, hidePrivate, numbersIn, simpleRules } from '../lib/ai.js';
 import { SAMPLE_NOTES, sampleTrip } from '../sample.js';
 import { canned } from './canned.js';
@@ -71,8 +71,11 @@ test('sample: two open bills from Dev hold up only Dev', () => {
 test('sample notes give five questions', () => {
   const r = check(canned); assert.ok(r.ok); assert.deepEqual(r.issues, []);
   const bills = r.result.bills.map((b, i) => ({ ...b, id: 'x' + i }));
-  const q = questions(ctx.people, bills, r.result.missing.map(m => ({ ...m, id: 'm' })), []);
-  assert.deepEqual(q.map(x => x.kind), ['same', 'check', 'amount', 'missing', 'more']);
+  const x = tidy(ctx.people, bills, ctx.existing); // the cab is already in the trip, and 1500 x 3 = 4500 needs no question
+  assert.deepEqual(x.dupes.map(b => b.quote), ['cab from airport 1200 i paid']);
+  const q = questions(ctx.people, x.bills, ['Zoya']);
+  assert.deepEqual(q.map(y => [y.kind, y.bill?.what]), [['name', undefined], ['fix', 'Snacks']]);
+  assert.equal(r.result.missing.length, 1); // becomes one more card on the screen
 });
 test('a made-up quote is dropped', () => {
   const r = check({ bills: [{ ...canned.bills[0], quote: 'hotel 9000 paid by Dev' }] });
@@ -174,4 +177,12 @@ test('the sample goes from 0 to all 10 bills fully paid', () => {
 test('a bill has 7 days, counted from the day it was added', () => {
   const now = new Date(2027, 0, 10, 9).getTime(), day = d => new Date(2027, 0, d, 22).toISOString();
   assert.deepEqual([10, 8, 3, 1].map(d => daysLeft(day(d), now)), [7, 5, 0, -2]);
+});
+
+test('only a sure match is left out without asking', () => {
+  const old = [{ id: 'e', what: 'Cab', amount: 1200, paid_by: 'A' }], b = o => ({ what: 'Cab', amount: 1200, paid_by: 'A', same_as: 'e', everyone: true, sure: 'sure', quote: '', ...o });
+  const left = o => tidy(['A', 'B'], [b(o)], old).dupes.length;
+  assert.deepEqual([left({}), left({ paid_by: null }), left({ amount: 1300 }), left({ paid_by: 'B' }), left({ same_as: 'gone' })], [1, 1, 0, 0, 0]);
+  const sum = (amount, quote) => tidy(['A', 'B', 'C'], [b({ same_as: null, amount, quote, sure: 'check' })], []).bills[0].sure;
+  assert.deepEqual([sum(4500, '1,500 each, i paid'), sum(4000, '1500 each'), sum(4500, '1500 for boats')], ['sure', 'check', 'check']);
 });

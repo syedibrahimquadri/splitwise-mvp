@@ -22,6 +22,12 @@ export const SAMPLE_NOTES = `[12/12, 9:14 am] Kabir: villa 18000 for 3 nights, i
 [14/12, 1:15 pm] Arjun: my cousin still owes me 5000 for his phone
 [14/12, 8:47 pm] Riya: kabir i sent you 3000 already`;
 
+// The visitor was not on this made-up trip, so we show them an answer they can use.
+export const SAMPLE_HINTS = [
+  { match: /snack/i, text: 'Dev has not checked the amount yet.', later: 650 },
+  { match: /jeep|ride/i, text: 'Dev paid. It was ₹4,000 at most.', payer: 'Dev', most: 4000, later: 3000 }
+];
+
 // What the live AI answered for these notes on 1 January 2027. Used only to jump to a later screen without waiting.
 export const SAMPLE_ANSWER = {
  "bills": [

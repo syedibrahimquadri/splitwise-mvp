@@ -5,12 +5,13 @@ const P = {
   fuel: 'M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M4 21h11M7.500 7h4M14 11h2a1 1 0 0 1 1 1v4a1.500 1.500 0 0 0 3 0V9l-3-3', ticket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 7v10', wave: 'M3 9c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 14c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2',
   plane: 'M3 13l18-8-7 16-3-7zM11 14l10-9', groups: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.500-5 6-5s6 2 6 5M16 5.500a3 3 0 0 1 0 5.500M18 14.500c2 .8 3 2.300 3 4.500', friend: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.500-6.500 8-6.500s8 2.500 8 6.500', activity: 'M4 4h16v16H4zM4 15l4.500-5 4 4L16 9.500l4 4', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01',
   account: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 18.500c1-2.300 3.300-3.500 6-3.500s5 1.200 6 3.500', addgroup: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.500-5 6-5s6 2 6 5M18 8v6M15 11h6',
+  search: 'M10.500 18a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM16 16l5 5', addfriend: 'M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.500 21c0-4 3-6.500 7.500-6.500s7.500 2.500 7.500 6.500M19 7v6M16 10h6', chat: 'M4 4h16v12H10l-5 4v-4H4zM8 8.500h8M8 12h5',
   close: 'M5 5l14 14M19 5L5 19', plus: 'M12 5v14M5 12h14', back: 'M15 4l-8 8 8 8', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 15v2', next: 'M9 5l7 7-7 7', check: 'M5 12.500l4.500 4.500L19 7.500', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', notes: 'M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h5'
 };
 export const icon = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n] || P.bill}"/></svg>`;
 const KIND = [[/villa|hotel|stay|room|resort|homestay|hostel|bnb/i, 'bed'], [/cab|taxi|auto|scooter|car\b|jeep|bus|rent|parking|toll/i, 'car'], [/petrol|fuel|diesel|gas\b/i, 'fuel'], [/flight|train|plane/i, 'plane'], [/boat|water|beach ride|scuba|swim/i, 'wave'], [/ticket|entry|museum|safari|show/i, 'ticket'], [/food|dinner|lunch|breakfast|snack|drink|tea|chai|cream|meal|restaurant/i, 'food']];
-// A cover picture made of triangles. Each trip gets its own colour.
-const COVERS = [['#0f8f78', '#1cc29f', '#0b6b57'], ['#5b4a9c', '#8a78d0', '#43357d'], ['#1f5fa8', '#5d9be0', '#17477e'], ['#8a2d5b', '#c76a98', '#651f42'], ['#44545a', '#82959c', '#313d42']];
+// A cover picture made of triangles, in the greens and the dark grey of the logo.
+const COVERS = [['#0f8f78', '#1cc29f', '#0b6b57'], ['#4a5258', '#7b868d', '#373b3f'], ['#0b6b57', '#3fb89c', '#084c3e'], ['#2c6e6a', '#5fb3a8', '#1f504d'], ['#5d666c', '#98a3a9', '#454c51']];
 export function cover(seed) {
   const n = [...String(seed)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7), c = COVERS[String(seed).startsWith('sample') ? (seed === 'sample' ? 0 : 1) : n % COVERS.length];
   let out = '', k = n;
