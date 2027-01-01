@@ -27,7 +27,9 @@ async function ask(messages, deadline) {
     else if (i && model === tries[i - 1]) await new Promise(ok => setTimeout(ok, 800));
     const left = deadline - Date.now();
     if (left < 4000) break;
-    const ms = Math.min(20000, left);
+    // Most answers take 1 to 4 seconds. A stuck call is dropped early, so there is time for the next try. Long notes get more time.
+    const size = messages.reduce((a, m) => a + m.text.length, 0);
+    const ms = Math.min(8000 + size * 3, 25000, left);
     let r;
     try {
       r = await callModel(model, messages, true, ms);
@@ -45,7 +47,7 @@ async function ask(messages, deadline) {
       continue;
     }
     if (!(last && r.status === 404)) last = new AiError(r.status, 'model error');
-    if (![404, 429, 500, 503].includes(r.status)) break;
+    if (r.status < 500 && ![404, 408, 429, 499].includes(r.status)) break; // a wrong key or request will not get better
   }
   throw last || new AiError(504, 'out of time');
 }
@@ -68,7 +70,7 @@ export default async function handler(req, res) {
   if (people.length < 2 || !me) return res.status(400).json({ error: 'Please add your name and at least one friend.' });
 
   const ctx = { text, people, me, existing };
-  const fallback = why => res.status(200).json({ ...simpleRules(ctx), by: 'rules', why });
+  const fallback = (why, code) => res.status(200).json({ ...simpleRules(ctx), by: 'rules', why, code });
   if (!process.env.GEMINI_API_KEY) return fallback('The AI is not switched on yet.');
   const deadline = Date.now() + 50000; // Vercel stops the function at 60 seconds
   try {
@@ -89,6 +91,6 @@ export default async function handler(req, res) {
   } catch (e) {
     if (e.status === 413) return res.status(400).json({ error: 'There are too many bills to read at once. Please paste half, then add the rest.' });
     console.error('read failed', e.status, e.message);
-    return fallback(e.status === 429 ? 'The free AI limit is used up for now. Try again in a minute.' : 'The AI did not answer this time.');
+    return fallback(e.status === 429 ? 'The free AI limit is used up for now. Try again in a minute.' : 'The AI did not answer this time.', e.status);
   }
 }

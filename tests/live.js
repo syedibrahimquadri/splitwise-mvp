@@ -41,7 +41,7 @@ async function run(c) {
   const j = rules ? simpleRules(c) : await (await fetch(url + '/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: c.text, people, me: c.me || 'Sam', existing: c.existing || [] }) })).json();
   times.push(Date.now() - start);
   const notes = [];
-  if (!rules && j.by !== 'ai') { console.log(`NO AI  ${c.name}: ${j.why || j.error}`); process.exitCode = 1; return; }
+  if (!rules && j.by !== 'ai') { console.log(`NO AI  ${c.name}: ${j.why || j.error} ${j.code || ''}`); process.exitCode = 1; return; }
   const left = [...j.bills];
   for (const [amount, payer, split] of c.bills) {
     score.expected++;
