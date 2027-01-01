@@ -4,12 +4,13 @@
 // Author: Syed Ibrahim Quadri
 import { SYSTEM, SCHEMA, MAX_TEXT, buildInput, hidePrivate, parseAndCheck, simpleRules } from '../lib/ai.js';
 
-const MODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-latest'];
+// The free limit is counted for each model, so the second try uses a different model.
+const MODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
 
 class AiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 async function callModel(model, messages, withSchema, ms) {
-  const generationConfig = { responseMimeType: 'application/json', maxOutputTokens: 12000, ...(withSchema && { responseJsonSchema: SCHEMA }) };
+  const generationConfig = { responseMimeType: 'application/json', maxOutputTokens: 12000, ...(withSchema && { responseJsonSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'minimal' } }) };
   return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
@@ -25,7 +26,7 @@ async function callOnce(model, messages, ms) {
   let r;
   try {
     r = await callModel(model, messages, true, ms);
-    if (r.status === 400) r = await callModel(model, messages, false, ms); // some models refuse the schema; our own checks still run
+    if (r.status === 400) r = await callModel(model, messages, false, ms); // some models refuse the schema or the short thinking; our own checks still run
     if (!r.ok) throw new AiError(r.status, 'model error');
     const c = ((await r.json()).candidates || [])[0] || {};
     const text = (c.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
@@ -37,7 +38,7 @@ async function callOnce(model, messages, ms) {
 
 // Most answers take 1 to 4 seconds. If one is slow, the next call starts beside it, and the first good answer wins.
 // If one fails, the next starts at once. If all fail, it waits a little and goes through the models once more.
-async function ask(messages, deadline) {
+async function ask(messages, deadline, calls) {
   const size = messages.reduce((a, m) => a + m.text.length, 0), slow = Number(process.env.SLOW_MS) || 4000 + size * 2;
   const tries = [...MODELS, ...MODELS], running = new Set();
   let last, next = 0;
@@ -46,7 +47,10 @@ async function ask(messages, deadline) {
     if (left < 1000 || (left < 4000 && !running.size)) break;
     if (next < tries.length && left >= 4000) {
       if (last && !running.size) await sleep(next === MODELS.length ? Number(process.env.RETRY_WAIT_MS) || 3000 : 500);
-      const call = callOnce(tries[next++], messages, Math.min(25000, deadline - Date.now())).then(answer => ({ answer, call }), error => ({ error, call }));
+      const note = { model: tries[next++], start: Date.now() };
+      calls.push(note); // how long each call took, to find out why an answer was slow
+      const done = result => { note.ms = Date.now() - note.start; note.code = result.error?.status || 200; return { ...result, call }; };
+      const call = callOnce(note.model, messages, Math.min(25000, deadline - Date.now())).then(answer => done({ answer }), error => done({ error }));
       running.add(call);
     }
     const r = await Promise.race([...running, sleep(next < tries.length ? slow : left)]);
@@ -77,24 +81,25 @@ export default async function handler(req, res) {
   if (people.length < 2 || !me) return res.status(400).json({ error: 'Please add your name and at least one friend.' });
 
   const ctx = { text, people, me, existing };
-  const fallback = (why, code) => res.status(200).json({ ...simpleRules(ctx), by: 'rules', why, code });
+  const calls = [], times = () => calls.map(c => ({ model: c.model, ms: c.ms ?? null, code: c.code ?? null }));
+  const fallback = (why, code) => res.status(200).json({ ...simpleRules(ctx), by: 'rules', why, code, calls: times() });
   if (!process.env.GEMINI_API_KEY) return fallback('The AI is not switched on yet.');
   const deadline = Date.now() + 50000; // Vercel stops the function at 60 seconds
   try {
     const first = [{ role: 'user', text: buildInput(ctx) }];
-    const a = await ask(first, deadline);
+    const a = await ask(first, deadline, calls);
     let out = parseAndCheck(a.text, ctx);
     let retried = false;
     if (!out.ok || out.issues.length) { // one try to fix it, with the exact problem
       retried = true;
       try {
-        const b = await ask([...first, { role: 'model', text: a.text }, { role: 'user', text: 'Please fix these problems and send the full answer again: ' + (out.ok ? out.issues.join(' ') : out.problem) }], deadline);
+        const b = await ask([...first, { role: 'model', text: a.text }, { role: 'user', text: 'Please fix these problems and send the full answer again: ' + (out.ok ? out.issues.join(' ') : out.problem) }], deadline, calls);
         const again = parseAndCheck(b.text, ctx);
         if (again.ok && (!out.ok || again.issues.length < out.issues.length)) out = again;
       } catch (e) { if (!out.ok) throw e; }
     }
     if (!out.ok) return fallback('The AI gave an answer we could not use.');
-    return res.status(200).json({ ...out.result, dropped: out.issues.length, by: 'ai', model: a.model, retried });
+    return res.status(200).json({ ...out.result, dropped: out.issues.length, by: 'ai', model: a.model, retried, calls: times() });
   } catch (e) {
     if (e.status === 413) return res.status(400).json({ error: 'There are too many bills to read at once. Please paste half, then add the rest.' });
     console.error('read failed', e.status, e.message);
