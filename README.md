@@ -72,4 +72,6 @@ Third run, after the fix for who paid: 22 of 22 notes and 44 of 44 bills were ri
 
 The prompt was changed after seeing these notes fail, so this is not proof for notes it has never seen. Tests with real people come next.
 
+Busy test: the free Google AI plan has a limit on how many notes it reads in a minute. With 24 notes in about a minute, 4 got the simple list instead (one of them said the limit was used up). One note at a time works well.
+
 These notes are now part of `tests/live.js`. All the cases were written by Claude, not taken from real users.

@@ -52,7 +52,7 @@ function billRow(t, b, done) {
 
 const bar = (back, backText, title, sub) => `<header class="bar">${back ? `<a class="back" href="${back}" aria-label="Back to ${esc(backText)}">${icon('back')}</a>` : ''}<div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
 // Groups and Friends have only icons on top. Activity and Account also have a title below the line.
-const top = (title, show) => `<header class="top">${show ? '' : `<h1 class="sr">${title}</h1>`}${title === 'Groups' || title === 'Friends' ? `<a class="tool" href="#/new" aria-label="Create a group">${icon('addgroup', 26)}</a>` : ''}</header>${show ? `<h1 class="title">${title}</h1>` : ''}`;
+const top = (title, show) => `<header class="top">${show ? '' : `<h1 class="sr">${title}</h1>`}${title === 'Groups' || title === 'Friends' ? `<a class="textbtn" href="#/new">Create group</a>` : ''}</header>${show ? `<h1 class="title">${title}</h1>` : ''}`;
 const TABS = [['', 'groups', 'Groups'], ['friends', 'friend', 'Friends'], ['activity', 'activity', 'Activity'], ['about', 'account', 'Account']];
 // The bottom bar, with the round "Add expense" button above it, where a Splitwise user looks for it.
 const tabs = (on, add = true) => `<nav class="tabs" aria-label="Main">${add ? `<button class="fab" data-act="addBill">${icon('bill', 18)} Add expense</button>` : ''}${TABS.map(([h, i, n]) => `<a href="#/${h}" ${h === on ? 'aria-current="page"' : ''}>${i === 'account' ? `<span class="me">${cover('me').svg(60)}</span>` : icon(i, 24)}<span>${n}</span></a>`).join('')}</nav>`;
@@ -67,7 +67,7 @@ function home() {
   const next = trips.find(t => t.draft) || trips.find(t => t.bills.length && !t.ready);
   app.innerHTML = `${top('Groups')}<main class="withfab"><p class="overall">Overall, ${net(sum)}</p>
   ${next ? `<a class="promo" href="#/t/${next.id}/${next.draft ? 'review' : 'paste'}"><span><b>Back from ${esc(next.name.replace(/ trip$/i, ''))}?</b><span>One missing bill should not stop everyone from paying.</span><em>${next.draft ? 'Go on' : 'See who can pay now'} ${icon('next', 16)}</em></span><span class="pfaces">${next.people.filter(p => p !== next.me).slice(-3).map((p, i) => face(next, p, i < 2 ? 'ok' : 'late')).join('')}</span></a>` : ''}
-  <ul class="list groups">${all.map(([t, r]) => `<li><a class="row" href="#/t/${t.id}">${thumb(t)}<span class="grow"><b>${esc(t.name)}</b><small class="lead ${r.per[t.me].net > 0 ? 'good' : r.per[t.me].net < 0 ? 'owe' : ''}">${!t.bills.length ? 'no expenses' : t.ready && !r.transfers.length && !r.waiting.length ? 'settled up' : net(r.per[t.me].net)}</small>${mineOnly(t, r).slice(0, 2).map(x => owesLine(t, x)).join('')}</span></a></li>`).join('')}</ul>
+  <ul class="list groups">${all.map(([t, r]) => { const v = r.per[t.me].net, lines = mineOnly(t, r).slice(0, 2), word = !t.bills.length ? 'no expenses' : t.ready && !r.transfers.length && !r.waiting.length ? 'settled up' : v > 0 ? 'you are owed' : v < 0 ? 'you owe' : 'settled up'; return `<li><a class="row" href="#/t/${t.id}">${thumb(t)}<span class="grow"><b>${esc(t.name)}</b></span><span class="amt ${v > 0 ? 'good' : v < 0 ? 'owe' : 'soft'}"><small>${word}</small>${v ? rupees(Math.abs(v)) : ''}</span>${lines.length ? `<span class="tree">${lines.map(x => owesLine(t, x)).join('')}</span>` : ''}</a></li>`; }).join('')}</ul>
   <p class="center"><a class="btn" href="#/new">${icon('addgroup', 18)} Start a new group</a></p></main>${tabs('')}`;
 }
 
@@ -275,13 +275,12 @@ function openSheet(t, b) {
   const isNew = !b;
   b = b || { what: '', amount: '', paid_by: t.me, everyone: true };
   const on = sharers(b, t.people);
-  sheet.innerHTML = `<form id="billForm" novalidate><h2 style="margin-top:0">${isNew ? 'Add expense' : 'Change expense'}</h2><p class="soft">${isNew ? 'With you and: ' : 'In '}<b>${esc(t.name)}</b></p>
+  sheet.innerHTML = `<form id="billForm" novalidate><div class="sheetbar"><button type="button" class="x" id="billNo" aria-label="Close">${icon('close', 24)}</button><h2>${isNew ? 'Add an expense' : 'Change expense'}</h2><button class="main">Save</button></div><p class="soft with">${isNew ? 'With you and: ' : 'In '}<b>${esc(t.name)}</b></p>
   <label for="bw">What was it for?</label><input id="bw" type="text" maxlength="60" value="${esc(b.what)}">
   <label for="ba">Amount in ₹</label><input id="ba" type="number" inputmode="decimal" min="1" max="9999999" step="0.01" value="${b.amount || ''}" placeholder="Leave empty if you don't know yet">
   <label for="bp">Who paid?</label><select id="bp"><option value="">Not known yet</option>${t.people.map(p => `<option value="${esc(p)}" ${p === b.paid_by ? 'selected' : ''}>${esc(who(t, p))}</option>`).join('')}</select>
   <label>Who shared it?</label>${b.exact_shares?.length ? `<p class="hint">Now: ${b.exact_shares.map(s => esc(who(t, s.name)) + ' ' + rupees(toPaise(s.amount))).join(', ')}. If you change the amount or the people, it is split equally.</p>` : ''}<div class="chips">${t.people.map(p => `<label><input type="checkbox" value="${esc(p)}" ${on.includes(p) || b.exact_shares?.some(s => s.name === p) ? 'checked' : ''}>${esc(who(t, p))}</label>`).join('')}</div>
-  <p class="err" id="billErr" role="alert"></p><button class="main">Save</button>
-  <p class="row2" style="margin:8px 0 0"><button type="button" id="billNo">Cancel</button>${isNew ? '' : '<button type="button" id="billDel">Delete bill</button>'}</p></form>`;
+  <p class="err" id="billErr" role="alert"></p>${isNew ? '' : '<button type="button" class="wide" id="billDel">Delete bill</button>'}</form>`;
   const before = [...sheet.querySelectorAll('input:checked')].map(i => i.value).join('|');
   $('#billNo').onclick = () => sheet.close();
   if (!isNew) $('#billDel').onclick = () => {
@@ -369,7 +368,7 @@ function answer(t, fn) {
 // On a laptop the small window slides up inside the phone, at the phone's own size.
 function place() {
   const d = $('.device').getBoundingClientRect(), k = Number(getComputedStyle($('.stage')).getPropertyValue('--k')) || 1, edge = 10 * k;
-  sheet.style.cssText = matchMedia('(min-width:900px)').matches ? `zoom:${k};margin:0;left:${(d.left + edge) / k}px;width:${(d.width - 2 * edge) / k}px;top:auto;bottom:${(innerHeight - d.bottom + edge) / k + 44}px;max-height:${(d.height - 2 * edge) / k - 120}px;border-radius:20px 20px 0 0` : '';
+  sheet.style.cssText = matchMedia('(min-width:900px)').matches ? `zoom:${k};margin:0;left:${(d.left + edge) / k}px;width:${(d.width - 2 * edge) / k}px;top:auto;bottom:${(innerHeight - d.bottom + edge) / k}px;height:${(d.height - 2 * edge) / k - 62}px;max-height:none;border-radius:14px 14px 46px 46px;padding-bottom:34px` : '';
 }
 addEventListener('resize', () => { if (sheet.open) place(); });
 const toTop = () => { $('.screen').scrollTop = 0; window.scrollTo(0, 0); };
@@ -399,7 +398,6 @@ function markStep() {
   const n = page !== 't' ? 1 : sub === 'paste' ? 2 : sub === 'review' ? 3 : sub === 'total' ? 4 : t?.ready ? 5 : 1;
   document.querySelectorAll('[data-step]').forEach(b => +b.dataset.step === n ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
 }
-$('.nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.nav === 'back' && $('a.back')?.getAttribute('href') || '#/'); });
 document.querySelector('.side').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) jump(+b.dataset.step); });
 
 const current = () => trips.find(t => t.id === location.hash.split('/')[2]);
