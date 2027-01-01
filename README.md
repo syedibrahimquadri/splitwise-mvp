@@ -44,4 +44,16 @@ Import this repository in Vercel (no build step) and add the setting `GEMINI_API
 
 - `npm test`: checks the maths, the checks and the server, without the AI
 - `CANNED=1 node tests/local.js`: opens the tool on your computer with a hand-written sample answer
-- `node tests/live.js <site address>`: scores the live AI on 16 written cases
+- `node tests/live.js <site address>`: scores the live AI on 22 written cases
+
+## What testing the live AI showed (1 January 2027)
+
+First run: 16 written cases, and all 35 bills were right. They were too easy, so 10 harder notes were tried. 3 of the 10 went wrong:
+
+| Notes | What the AI did wrong | What changed in the prompt |
+|---|---|---|
+| Two people paid parts of one room bill | It did not say who paid | One bill for each part |
+| One ticket was cancelled and 600 came back | It kept the full amount | Take the refund off, and ask |
+| "Dinner is my treat" | It split the dinner | A treat is left out |
+
+These notes are now part of `tests/live.js`. All the cases were written by Claude, not taken from real users.
