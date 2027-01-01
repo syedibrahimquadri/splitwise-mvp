@@ -5,7 +5,7 @@ By Syed Ibrahim Quadri. A student idea for Splitwise. Not made by Splitwise.
 **For:** the friend who pays first on a trip with friends.
 **Problem:** the total is not ready, so friends pay late.
 **Idea:** one missing bill should not stop everyone.
-**What it does:** you paste messy chats, notes or card bill lines. The tool finds what is clear and what is still open. Then it shows who can pay now, how much is safe, and who should wait.
+**What it does:** you paste messy chats, notes or card bill lines. The tool finds what is clear and what is still open. Then it shows who can pay now, how much is safe, and who should wait. It counts how many bills can be **fully paid** now, shows what closes the rest, and shows how many of the 7 days each bill has left.
 
 ## Why the "pay now" amount is safe
 

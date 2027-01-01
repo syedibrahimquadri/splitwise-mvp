@@ -1,6 +1,6 @@
 // The screens: trips, one trip, paste notes, answer questions, totals.
 // Author: Syed Ibrahim Quadri
-import { payNow, settledBills, questions, rupees, toPaise, shares, sharers, isComplete, sameName } from '/lib/money.js';
+import { payNow, settledBills, closing, daysLeft, questions, rupees, toPaise, shares, sharers, isComplete, sameName } from '/lib/money.js';
 import { sampleTrip, sampleOld, SAMPLE_NOTES, SAMPLE_ANSWER } from '/sample.js';
 import { icon, billIcon, billKind, cover } from '/icons.js';
 
@@ -43,11 +43,17 @@ const amount = b => b.amount > 0 ? rupees(toPaise(b.amount)) : b.at_most > 0 ? '
 
 // A bill on the question screen: shows the words it came from.
 const foundRow = (t, b) => `<li><button class="row" data-act="edit" data-id="${b.id}"><span class="ic ${billKind(b.what)}">${billIcon(b.what)}</span><span class="grow"><b>${esc(b.what)}</b><small>${b.paid_by ? esc(who(t, b.paid_by)) + ' paid' : 'Payer not known'}, ${esc(splitText(t, b))}</small>${b.quote ? `<small class="q">“${esc(b.quote)}”</small>` : ''}</span><span class="amt">${amount(b)}<small>Change</small></span></button></li>`;
+// How much is left of a bill's 7 days. Only the person using the tool sees this. Nobody is messaged.
+function dueText(b) {
+  if (!b.added) return '';
+  const d = daysLeft(b.added);
+  return `<small class="due ${d < 2 ? 'owe' : ''}">${icon('clock', 13)} ${d > 1 ? `${d} of 7 days left` : d === 1 ? '1 of 7 days left' : d === 0 ? 'Last of its 7 days' : 'Not paid in 7 days'}</small>`;
+}
 // A bill inside the trip, in the way a bill-split app shows it: date, who paid, and your side of it.
 function billRow(t, b, done) {
   const d = b.added ? new Date(b.added) : null, mine = isComplete(b, t.people) ? shares(b, t.people)[t.me] || 0 : 0;
   const side = b.parked || !isComplete(b, t.people) ? ['still open', amount(b), 'wait'] : b.paid_by === t.me ? ['you lent', rupees(toPaise(b.amount) - mine), 'good'] : mine ? ['you borrowed', rupees(mine), 'owe'] : ['not your bill', '', ''];
-  return `<li><button class="row" data-act="edit" data-id="${b.id}" aria-label="Change ${esc(b.what)}"><span class="date">${d ? `${d.toLocaleDateString('en-IN', { month: 'short' })}<b>${d.getDate()}</b>` : ''}</span><span class="ic ${billKind(b.what)}">${billIcon(b.what)}</span><span class="grow"><b>${esc(b.what)}</b><small>${b.paid_by ? `${esc(who(t, b.paid_by))} paid${b.amount > 0 ? ' ' + amount(b) : ''}` : 'Payer not known'}</small>${done ? `<small class="good tick">${icon('check', 14)} Fully paid</small>` : ''}</span><span class="amt ${side[2]}"><small>${side[0]}</small>${side[1]}</span></button></li>`;
+  return `<li><button class="row" data-act="edit" data-id="${b.id}" aria-label="Change ${esc(b.what)}"><span class="date">${d ? `${d.toLocaleDateString('en-IN', { month: 'short' })}<b>${d.getDate()}</b>` : ''}</span><span class="ic ${billKind(b.what)}">${billIcon(b.what)}</span><span class="grow"><b>${esc(b.what)}</b><small>${b.paid_by ? `${esc(who(t, b.paid_by))} paid${b.amount > 0 ? ' ' + amount(b) : ''}` : 'Payer not known'}</small>${done ? `<small class="good tick">${icon('check', 14)} Fully paid</small>` : dueText(b)}</span><span class="amt ${side[2]}"><small>${side[0]}</small>${side[1]}</span></button></li>`;
 }
 
 const bar = (back, backText, title, sub) => `<header class="bar">${back ? `<a class="back" href="${back}" aria-label="Back to ${esc(backText)}">${icon('back')}</a>` : ''}<div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
@@ -97,6 +103,7 @@ function about() {
   <p>For 2 of the notes, the AI was busy and read them on a second try.</p>
   <p class="small soft">Tested on 1 January 2027. We wrote these notes ourselves. They are not from real trips. <a href="https://github.com/syedibrahimquadri/splitwise-mvp#what-testing-the-live-ai-showed-1-january-2027" target="_blank" rel="noopener">See every mistake and fix</a></p>`, true)}
   ${part('info', 'What it does', "<p>After a trip, one missing bill often holds up everyone's money. Paste your messy notes. The tool finds which friends can pay a safe amount today, and who should wait.</p>")}
+  ${part('groups', 'How it helps a bill get fully paid', `<p>A bill goes through 5 steps. Our goal: more bills fully paid within 7 days of being added.</p><ol class="steps">${[['Add the bill', 'Paste messy notes. The AI finds the bills that are not in the app yet.'], ['See the bill', 'You see every bill and what each friend owes. Friends see it only if you copy the total and share it.'], ['Agree on the amount', 'You are asked about unclear amounts. Each total shows the bills behind it.'], ['Pay', 'You see who can pay now, how much is safe, and what closes the rest. The tool does not move money.'], ['Mark as paid', 'You mark who has paid. Each bill shows its days left out of 7, or that it is fully paid.']].map(([h, x]) => `<li><b>${h}</b><p class="small soft">${x}</p></li>`).join('')}</ol>`)}
   ${part('notes', 'What the AI does', '<p>The AI reads your notes and makes a list of bills. It never does the maths. Every bill must match words in your notes. If something is not clear, you are asked.</p>')}
   ${part('lock', 'What it never does', '<p>It never moves money. It never asks for bank details. It never messages your friends.</p>')}
   ${part('bill', 'Your notes', "<p>Google's AI reads them. We don't save them on our side. Your trips stay only in this browser.</p>")}
@@ -137,7 +144,7 @@ function trip(t) {
   app.innerHTML = `<header class="hero"><div class="art">${art.svg(180)}<a class="back" href="#/" aria-label="Back to Groups">${icon('back')}</a></div>${thumb(t)}<h1>${esc(t.name)}</h1><p class="lead">${sub}</p>${settled ? '' : mineOnly(t, r).slice(0, 3).map(x => owesLine(t, x)).join('')}</header><main class="withfab">
   <div class="pills">${t.ready && !t.draft ? `<a class="btn fill" href="#/t/${t.id}/total">Balances</a><a class="btn" href="#/t/${t.id}/paste">Paste more notes</a><button data-act="addBill">Add expense</button>` : `<a class="btn fill" href="#/t/${t.id}/${t.draft ? 'review' : 'paste'}">Who can pay now</a><a class="btn" href="#/t/${t.id}/paste">Paste notes</a>`}</div>
   ${t.draft ? `<section class="card go"><h2>You have questions to finish</h2><p>${openQuestions(t).length ? plural(openQuestions(t).length, 'question') + ' left.' : 'All questions are answered.'}</p><a class="btn main" href="#/t/${t.id}/review">Go on</a></section>` : ''}
-  ${settled ? `<section class="card go done">${icon('check', 32)}<h2>Everyone has paid</h2><p>${lastPaid && first ? `Done ${daysSince(first) - daysSince(lastPaid) < 1 ? 'on the same day the first bill was added' : plural(daysSince(first) - daysSince(lastPaid), 'day') + ' after the first bill was added'}.` : 'No money is left to pay.'}</p></section>`
+  ${settled ? `<section class="card go done">${icon('check', 32)}<h2>Everyone has paid</h2><p>${t.bills.length === 1 ? 'The bill is' : `All ${t.bills.length} bills are`} fully paid. ${lastPaid && first ? `Done ${daysSince(first) - daysSince(lastPaid) < 1 ? 'on the same day the first bill was added' : plural(daysSince(first) - daysSince(lastPaid), 'day') + ' after the first bill was added'}.` : 'No money is left to pay.'}</p></section>`
     : t.draft ? '' : t.ready ? payBlock(t, r, true)
     : `<section class="card go"><h2>Is a missing bill holding up your money?</h2><p>Some friends wait to pay until every bill is in. Paste your chat or notes, and see who can pay now.</p><a class="btn main" href="#/t/${t.id}/paste">See who can pay now</a></section>`}
   ${list.map((b, i) => (i && month(b) === month(list[i - 1]) ? '' : `${i ? '</ul>' : ''}<div class="headrow"><h2>${month(b)}</h2>${!i && t.ready && !t.draft ? `<span>${done.length} of ${t.bills.length} fully paid</span>` : ''}</div><ul class="list bills">`) + billRow(t, b, done.includes(b))).join('')}${list.length ? '</ul>' : ''}
@@ -158,16 +165,31 @@ function waitWhy(t, w) {
   const b = w.bills, known = b.filter(x => x.paid_by === w.name), unknown = b.filter(x => x.paid_by !== w.name), me = w.name === t.me;
   return [known.length ? `${me ? 'You' : esc(w.name)} paid for ${esc(known.map(x => x.what).join(', '))}, but we don't have the amount yet.` : '', unknown.length ? `We don't know who paid for ${esc(unknown.map(x => x.what).join(', '))}.` : '', w.mayHave ? `${me ? 'You' : esc(w.name)} may have more bills to share.` : ''].filter(Boolean).join(' ');
 }
+const plan = (t, r) => closing(t.people, [...t.bills, ...draftBills(t).map(b => ready(b) ? b : { ...b, parked: true })], allPayments(t), r);
+// What is needed to get every other bill fully paid, in order.
+function closeSteps(t, r, c, mark) {
+  const open = `<ul class="list">${r.open.map(o => `<li class="row"><span class="ic ${billKind(o.bill.what)}">${billIcon(o.bill.what)}</span><span class="grow"><b>${esc(o.bill.what)}</b><small>${o.known ? `${o.bill.at_most > 0 ? amount(o.bill) + '. ' : ''}${esc(who(t, o.bill.paid_by))} paid. We need the amount.` : o.frees ? `Find out who paid, and at least ${o.frees} ${o.frees === 1 ? 'friend' : 'friends'} can pay now.` : 'We need to know who paid.'}</small></span><button data-act="edit" data-id="${o.bill.id}">Fill in</button></li>`).join('')}</ul>`;
+  // A friend who waits only for bills they paid for may also pay everything now. The others pay them back later.
+  const free = r.wait.length && r.wait.every(w => !w.mayHave && w.bills.every(b => b.paid_by === w.name)) && c.all > c.today.length;
+  const held = r.wait.length ? `<section class="card ask"><h2>${icon('clock', 20)} ${esc(cap(names(t, r.wait.map(w => w.name))))} should wait${r.wait.every(w => w.safe) ? ' with the rest' : ''}</h2>${r.wait.map(w => `<p>${r.wait.length > 1 ? `<b>${esc(who(t, w.name))}:</b> ` : ''}${waitWhy(t, w)} That can make today's ${rupees(w.owed)} smaller${w.safe ? `, so only ${rupees(w.safe)} is safe now` : ''}.</p>`).join('')}
+    ${c.rest.length ? `<p>${esc(cap(names(t, c.rest.map(b => b.what))))} ${c.rest.length === 1 ? 'waits' : 'wait'} only for this money.</p>` : ''}
+    ${free ? `<p><b>Want to close more today?</b> If ${esc(names(t, r.wait.map(w => w.name)))} ${r.wait.length === 1 && r.wait[0].name !== t.me ? 'pays' : 'pay'} the full ${rupees(r.wait.reduce((a, w) => a + w.owed, 0))}, ${c.all} of ${c.count} bills are fully paid. Friends pay ${r.wait.length === 1 ? esc(whom(t, r.wait[0].name)) : 'them'} back for the open bills later.</p>${mark ? `<div class="row2">${r.wait.map(w => `<button data-act="paidAll" data-v="${esc(w.name)}">${esc(who(t, w.name))} paid all ${rupees(w.owed)}</button>`).join('')}</div>` : ''}` : ''}</section>` : '';
+  const steps = [r.open.length ? ['Fill in what is missing', open] : null, mayHave(t).length ? ['Ask if there are more bills', ''] : null, ['Everyone pays the last small amount', `<p class="small soft">You will see it here. Then all ${c.count} bills are fully paid.</p>`]].filter(Boolean);
+  return `<ol class="steps">${steps.map(([h, b]) => `<li><b>${h}</b>${b}</li>`).join('')}</ol>${held}`;
+}
 function payBlock(t, r, mark) {
   const open = r.waiting.length || r.wait.length || mayHave(t).length;
   const now = r.now.reduce((a, x) => a + x.paise, 0), all = r.transfers.reduce((a, x) => a + x.paise, 0);
   const part = n => r.wait.some(w => w.name === n);
-  return `<section class="card pay">${r.now.length ? `<p class="big">${rupees(now)}</p><p class="bigsub">can be paid today${all > now ? `. ${rupees(all - now)} waits.` : '.'}</p>
-  <div class="meter" role="img" aria-label="${Math.round(now / all * 100)} percent can be paid today"><i style="width:${Math.round(now / all * 100)}%"></i></div>
-  <h2>${payTitle(t, r)}</h2><ul class="list">${r.now.map((x, i) => `<li class="row">${face(t, x.from, part(x.from) ? 'late' : 'ok')}<span class="grow"><b>${esc(who(t, x.from))} ${x.from === t.me ? 'pay' : 'pays'} ${esc(whom(t, x.to))}</b><small>${mark ? `<strong>${rupees(x.paise)}</strong> ` : ''}${part(x.from) ? 'A safe part. The rest waits.' : open ? 'All they owe so far' : ''}</small></span>${mark ? `<button data-act="markPaid" data-i="${i}">Mark paid</button>` : `<span class="amt">${rupees(x.paise)}</span>`}</li>`).join('')}</ul>
-  <p class="small soft">${open ? 'These amounts are safe for the bills we know about. A late bill can add a little later, but nobody here pays too much today.' : 'Every bill is in.'}</p>` : `<h2>${payTitle(t, r)}</h2><p>${r.wait.length ? (t.payments.some(p => p.marked) ? 'Only the open bills below are left.' : 'Clear the open bills below first.') : 'All is even for now.'}</p>`}</section>
-  ${r.wait.length ? `<section class="card ask"><h2>${icon('clock', 20)} ${esc(cap(names(t, r.wait.map(w => w.name))))} should wait${r.wait.every(w => w.safe) ? ' with the rest' : ''}</h2>${r.wait.map(w => `<p>${r.wait.length > 1 ? `<b>${esc(who(t, w.name))}:</b> ` : ''}${waitWhy(t, w)} That can make today's ${rupees(w.owed)} smaller${w.safe ? `, so only ${rupees(w.safe)} is safe now` : ''}.</p>`).join('')}</section>` : ''}
-  ${r.open.length ? `<h2>Still open</h2><ul class="list">${r.open.map(o => { const held = o.known ? r.wait.filter(w => w.name === o.bill.paid_by).map(w => w.name) : []; return `<li class="row"><span class="ic ${billKind(o.bill.what)}">${billIcon(o.bill.what)}</span><span class="grow"><b>${esc(o.bill.what)}</b><small>${o.bill.at_most > 0 ? amount(o.bill) + '. ' : ''}${o.known ? (held.length ? `Holds up only ${esc(names(t, held))}.` : 'Holds up nobody.') : o.frees ? `Holds up everyone. Find out who paid, and at least ${o.frees} ${o.frees === 1 ? 'friend' : 'friends'} can pay now.` : 'We need to know who paid.'}</small></span><button data-act="edit" data-id="${o.bill.id}">Fill in</button></li>`; }).join('')}</ul>` : ''}
+  const c = plan(t, r), n = c.today.length, full = n === c.count, left = c.count - n;
+  const lead = n ? `${n} of ${plural(c.count, 'bill')}` : rupees(now);
+  const sub = !n ? `can be paid today${all > now ? `. ${rupees(all - now)} waits.` : '.'}` : `can be fully paid now, with ${rupees(now)} in all.${c.done.length ? ` ${c.done.length} ${c.done.length === 1 ? 'is' : 'are'} fully paid already.` : ''}`;
+  const pct = Math.round(n ? n / c.count * 100 : now / all * 100);
+  return `<section class="card pay">${r.now.length ? `<p class="big">${lead}</p><p class="bigsub">${sub}</p>
+  <div class="meter" role="img" aria-label="${pct} percent"><i style="width:${pct}%"></i></div>
+  <h2>${full && c.done.length ? 'Last step: everyone pays what is left' : payTitle(t, r)}</h2><ul class="list">${r.now.map((x, i) => `<li class="row">${face(t, x.from, part(x.from) ? 'late' : 'ok')}<span class="grow"><b>${esc(who(t, x.from))} ${x.from === t.me ? 'pay' : 'pays'} ${esc(whom(t, x.to))}</b><small>${mark ? `<strong>${rupees(x.paise)}</strong> ` : ''}${part(x.from) ? 'A safe part. The rest waits.' : open ? 'All they owe so far' : ''}</small></span>${mark ? `<button data-act="markPaid" data-i="${i}">Mark paid</button>` : `<span class="amt">${rupees(x.paise)}</span>`}</li>`).join('')}</ul>
+  <p class="small soft">${open ? 'These amounts are safe for the bills we know about. A late bill can add a little later, but nobody here pays too much today.' : full ? 'Every bill is in. After this, all bills are fully paid.' : 'Every bill is in.'}</p>` : `${c.done.length ? `<p class="big">${c.done.length} of ${plural(c.count, 'bill')}</p><p class="bigsub">${c.done.length === 1 ? 'is' : 'are'} fully paid.</p><div class="meter" role="img" aria-label="${pct} percent"><i style="width:${pct}%"></i></div>` : ''}<h2>${payTitle(t, r)}</h2><p>${r.wait.length || r.waiting.length ? (t.payments.some(p => p.marked) ? 'Now close the bills below.' : 'Clear the open bills below first.') : 'All is even for now.'}</p>`}</section>
+  ${left && open ? `<h2>How to close the other ${left === 1 ? 'bill' : left}</h2>${closeSteps(t, r, c, mark)}` : ''}
   ${mayHave(t).length ? `<h2>May have more bills</h2><ul class="list">${mayHave(t).map(n => `<li class="row">${face(t, n, 'late')}<span class="grow">${esc(who(t, n))}</span><button data-act="allIn" data-v="${esc(n)}">No more bills</button></li>`).join('')}</ul>` : ''}`;
 }
 
@@ -175,10 +197,10 @@ function paste(t) {
   if (busy === t.id) { app.innerHTML = `${bar('', '', t.name)}<main><div class="load" role="status"><i></i><b>Reading your notes…</b><p class="soft">This takes a few seconds.</p></div></main>`; return; }
   app.innerHTML = `${bar(`#/t/${t.id}`, t.name, 'Paste your notes')}<main><form id="pasteForm">
   <div class="faces">${t.people.map(p => face(t, p)).join('')}</div><p class="small soft">${esc(cap(names(t, t.people)))}</p>
-  <label for="notes">Chat messages, phone notes or card bill lines</label><p class="hint" id="nh">Messy is fine. English, Hindi or a mix is fine.</p>
-  <textarea id="notes" maxlength="12000" aria-describedby="nh" placeholder="villa 18000 i paid&#10;petrol 900 Arjun&#10;lunch 2.4k, Dev wasn't there">${esc(t.text || '')}</textarea>
+  <label for="notes">Chat messages, phone notes or card bill lines</label><p class="hint" id="nh">Messy is fine. English, Hindi or a mix is fine.<br>Paste only the part about money. Leave out private things.</p>
+  <textarea id="notes" maxlength="12000" aria-describedby="nh" placeholder="Arjun: petrol 900 + toll 240 maine diya&#10;Meera: lunch ka 2.4k mere card se gaya, dev wasn't there&#10;Dev: snacks maine liye, 600 or 700, check karna padega">${esc(t.text || '')}</textarea>
   ${t.id === 'sample' ? '<p><button type="button" data-act="sampleNotes">Use sample notes</button></p>' : ''}
-  <p class="small soft">Google's AI reads these notes. We don't save them on our side, and we hide phone and card numbers first. Please don't paste anything secret.</p>
+  <p class="small soft">Google's AI reads these notes. We don't save them on our side, and we hide phone and card numbers first.</p>
   <p class="err" id="formErr" role="alert">${esc(t.error || '')}</p><button class="main">See who can pay now</button></form></main>`;
   $('#pasteForm').onsubmit = e => { e.preventDefault(); read(t, $('#notes').value); };
 }
@@ -332,6 +354,7 @@ const acts = {
   dropSent(t, el) { t.draft.already_sent.splice(+el.dataset.i, 1); save(); render(); },
   saveDraft(t) { keep(t); save(); go(`#/t/${t.id}`); },
   markPaid(t, el) { const x = saved(t).now[+el.dataset.i]; if (x) t.payments.push({ from: x.from, to: x.to, amount: x.paise / 100, marked: new Date().toISOString() }); save(); render(); say('Marked as paid'); },
+  paidAll(t, el) { for (const x of saved(t).transfers.filter(x => x.from === el.dataset.v)) t.payments.push({ from: x.from, to: x.to, amount: x.paise / 100, marked: new Date().toISOString() }); save(); render(); say('Marked as paid'); },
   allIn(t, el) { const d = t.draft || t; d.more = (d.more || []).filter(n => n !== el.dataset.v); save(); render(); },
   undoPaid(t, el) { t.payments.splice(+el.dataset.i, 1); save(); render(); },
   async copy(t, el) { try { await navigator.clipboard.writeText(totalText(t)); el.textContent = 'Copied'; say('Copied'); } catch { sheet.innerHTML = `<label for="ct">Copy this text</label><textarea id="ct" readonly>${esc(totalText(t))}</textarea><button class="main" id="cx">Close</button>`; $('#cx').onclick = () => sheet.close(); sheet.showModal(); $('#ct').select(); place(); } }
