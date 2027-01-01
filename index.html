@@ -6,10 +6,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trip bill maker: who can pay now, who waits</title>
 <meta name="description" content="One missing bill should not stop everyone. Paste your messy trip notes and see who can pay now.">
-<meta name="theme-color" content="#1cc29f">
+<meta name="theme-color" content="#212224">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231cc29f'/%3E%3Cpath d='M9 8h14v17l-3.500-2-3.500 2-3.500-2L9 25z' fill='%23fff'/%3E%3Cpath d='M12 13h8M12 17h5' stroke='%230b6b57' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -25,13 +25,22 @@
       <li><button data-step="5"><i>5</i><span><b>Mark who has paid</b>Watch the bills close one by one</span></button></li>
     </ol>
     <p class="legal">The AI reads your notes live in step 2. Steps 3 to 5 open with a saved AI answer for the sample trip.</p>
-    <p class="legal">A student idea for Splitwise by Syed Ibrahim Quadri. Not made by Splitwise. The sample names and bills are made up. No money is moved and no one is messaged.</p>
+    <p class="legal">A student idea for Splitwise by Syed Ibrahim Quadri. Not made by Splitwise. The sample names and bills are made up. No money is moved and no one is messaged. <a href="#/about">See how we tested the AI</a></p>
   </aside>
   <div class="device">
-    <div class="status" aria-hidden="true"><span>9:41</span><span>5G</span></div>
+    <div class="status" aria-hidden="true"><span>9:41</span><i></i><svg width="68" height="16" viewBox="0 0 68 16" fill="currentColor"><path d="M1 11h2.500v3H1zM5 8.500h2.500V14H5zM9 5.500h2.500V14H9zM13 2.500h2.500V14H13z"/><path d="M22 6.200a10 10 0 0 1 13 0L28.500 14z"/><rect x="41" y="2" width="26" height="12.500" rx="6.200" opacity=".45"/><path d="M47.200 2H57v12.500h-9.800a6.200 6.200 0 0 1 0-12.500z"/></svg></div>
     <div class="screen" id="app"><p class="pad">Opening…</p></div>
+    <div class="nav"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 2v14M9 2v14M15 2v14"/></svg></span><button data-nav="home" aria-label="Phone home button: go to Groups"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" rx="4.500"/></svg></button><button data-nav="back" aria-label="Phone back button"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M12 2L5 9l7 7"/></svg></button></div>
   </div>
 </div>
+<script>
+// On a laptop, makes the whole phone and the whole step list fit on the screen, whatever its height.
+(function () {
+  const stage = document.querySelector('.stage');
+  const fit = () => { stage.style.setProperty('--k', Math.max(.5, Math.min(1.1, (innerHeight - 36) / 832)).toFixed(3)); stage.style.setProperty('--s', Math.max(.74, Math.min(1.1, (innerHeight - 36) / 690)).toFixed(3)); };
+  fit(); addEventListener('resize', fit);
+})();
+</script>
 <dialog id="sheet"></dialog>
 <div id="live" class="sr" aria-live="polite"></div>
 <noscript>This tool needs JavaScript.</noscript>
