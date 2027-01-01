@@ -1,0 +1,7 @@
+{
+  "name": "trip-bill-maker",
+  "private": true,
+  "type": "module",
+  "description": "Turns messy trip notes into one clear total for every friend. Author: Syed Ibrahim Quadri",
+  "scripts": { "test": "node --test tests/*.test.js" }
+}
