@@ -44,6 +44,7 @@ Import this repository in Vercel (no build step) and add the setting `GEMINI_API
 
 ## Test it
 
+- `node tests/version.js`: run it after changing a page file. It gives the files a new version, so a browser never mixes old and new ones
 - `npm test`: checks the maths, the checks and the server, without the AI
 - `CANNED=1 node tests/local.js`: opens the tool on your computer with a hand-written sample answer
 - `node tests/live.js <site address>`: scores the live AI on 22 written cases
