@@ -63,14 +63,14 @@ function billRow(t, b, done) {
 
 const bar = (back, backText, title, sub) => `<header class="bar">${back ? `<a class="back" href="${back}" aria-label="Back to ${esc(backText)}">${icon('back')}</a>` : ''}<div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
 // Groups and Friends have only icons on top. Activity and Account also have a title below the line.
-const top = (title, show) => `<header class="top">${show ? '' : `<h1 class="sr">${title}</h1>`}${title === 'Groups' || title === 'Friends' ? `<a class="tool" href="#/search" aria-label="Search">${icon('search', 24)}</a><button class="tool" data-act="addFriend" aria-label="Add a friend">${icon('addfriend', 25)}</button>` : ''}</header>${show ? `<h1 class="title">${title}</h1>` : ''}`;
+const top = (title, show) => `<header class="top">${show ? '' : `<h1 class="sr">${title}</h1>`}${title === 'Groups' || title === 'Friends' ? `<a class="tool" href="#/search" aria-label="Search">${icon('search', 24)}</a>${title === 'Groups' ? `<a class="tool" href="#/new" aria-label="Start a new group">${icon('addgroup', 26)}</a>` : `<button class="tool" data-act="addFriend" aria-label="Add a friend">${icon('addfriend', 25)}</button>`}` : ''}</header>${show ? `<h1 class="title">${title}</h1>` : ''}`;
 const TABS = [['', 'groups', 'Groups'], ['friends', 'friend', 'Friends'], ['activity', 'activity', 'Activity'], ['about', 'account', 'Account']];
 // The bottom bar, with the round "Add expense" button above it, where a Splitwise user looks for it.
-const tabs = (on, add = true) => `<nav class="tabs" aria-label="Main">${add ? `<button class="fab" data-act="addBill">${icon('bill', 18)} Add expense</button>` : ''}${TABS.map(([h, i, n]) => `<a href="#/${h}" ${h === on ? 'aria-current="page"' : ''}>${i === 'account' ? `<span class="me">${cover('me').svg(60)}</span>` : icon(i, 24)}<span>${n}</span></a>`).join('')}</nav>`;
+const tabs = (on, add = true) => `<nav class="tabs" aria-label="Main">${add ? `<button class="fab" data-act="addBill">${icon('bill', 18)} Add expense</button>` : ''}${TABS.map(([h, i, n]) => `<a href="#/${h}" ${h === on ? 'aria-current="page"' : ''}>${i === 'account' ? `<span class="me">${cover('me').svg()}</span>` : icon(i, 24)}<span>${n}</span></a>`).join('')}</nav>`;
 // A short guide on top of each screen: which step this is, and the one thing to do now.
 const coach = (n, text) => `<div class="coach"><div class="dots" role="img" aria-label="Step ${n} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i < n ? 'past' : i === n ? 'on' : ''}"></i>`).join('')}<b>Step ${n} of 5</b></div><p>${text}</p></div>`;
 const foot = body => `<div class="foot">${body}</div>`; // the main button, always in the same place at the bottom
-const thumb = t => `<span class="cover" aria-hidden="true">${cover(t.id).svg(60)}${icon('plane', 26)}</span>`;
+const thumb = t => `<span class="cover" aria-hidden="true">${cover(t.id).svg()}${icon('plane', 34)}</span>`;
 const owesLine = (t, x) => `<small>${x.to === t.me ? `${esc(x.from)} owes you <b class="good">${rupees(x.paise)}</b>` : `You owe ${esc(x.to)} <b class="owe">${rupees(x.paise)}</b>`}</small>`;
 const mineOnly = (t, r) => r.transfers.filter(x => x.from === t.me || x.to === t.me);
 const net = (v, me = true) => v > 0 ? `${me ? 'you are owed' : 'gets back'} <b class="good">${rupees(v)}</b>` : v < 0 ? `${me ? 'you owe' : 'owes'} <b class="owe">${rupees(-v)}</b>` : 'settled up';
@@ -98,13 +98,16 @@ function search() {
   $('#find').oninput = show; show(); $('#find').focus();
 }
 
+const FILTERS = { all: 'all groups', open: 'groups with money left to pay', done: 'groups that are settled up' };
+let show = 'all';
 function home() {
-  const all = trips.map(t => [t, saved(t)]), sum = all.reduce((a, [t, r]) => a + r.per[t.me].net, 0);
+  const all = trips.map(t => [t, saved(t)]), some = all.filter(([, r]) => show === 'all' || (show === 'open') === !!(r.transfers.length || r.waiting.length)), sum = all.reduce((a, [t, r]) => a + r.per[t.me].net, 0);
   const next = trips.find(t => t.draft) || trips.find(t => t.bills.length && !t.ready);
-  app.innerHTML = `${top('Groups')}<main class="withfab"><p class="overall">Overall, ${net(sum)}</p>
+  app.innerHTML = `${top('Groups')}<main class="withfab"><div class="overrow"><p class="overall">Overall, ${net(sum)}</p>${trips.length ? `<button class="tool" data-act="filter" aria-label="Choose which groups to show">${icon('filter', 24)}</button>` : ''}</div>
   ${next ? `${next.sample ? coach(next.draft ? 3 : 1, next.draft ? 'You have started the Goa trip. Press the button to go on.' : 'You are Kabir. You paid first in Goa, and some bills are not in the app yet.') : ''}<a class="promo" href="#/t/${next.id}/${next.draft ? 'review' : 'paste'}"><span><b>Back from ${esc(next.name.replace(/ trip$/i, ''))}?</b><span>Find the missing bills in your trip chat, and see who can pay you now.</span><em>${next.draft ? 'Go on' : 'Start'} ${icon('next', 16)}</em></span><span class="pfaces">${next.people.filter(p => p !== next.me).slice(-3).map(p => face(next, p)).join('')}</span></a>` : ''}
   ${trips.length ? '' : '<p class="soft">You have no groups yet.</p>'}
-  <ul class="list groups">${all.map(([t, r]) => { const v = r.per[t.me].net, lines = mineOnly(t, r).slice(0, 2), word = !t.bills.length ? 'no expenses' : t.ready && !r.transfers.length && !r.waiting.length ? 'settled up' : v > 0 ? 'you are owed' : v < 0 ? 'you owe' : 'settled up'; return `<li><a class="row" href="#/t/${t.id}">${thumb(t)}<span class="grow"><b>${esc(t.name)}</b></span><span class="amt ${v > 0 ? 'good' : v < 0 ? 'owe' : 'soft'}"><small>${word}</small>${v ? rupees(Math.abs(v)) : ''}</span>${lines.length ? `<span class="tree">${lines.map(x => owesLine(t, x)).join('')}</span>` : ''}</a></li>`; }).join('')}</ul>
+  ${trips.length && show !== 'all' ? `<p class="soft">Showing: ${FILTERS[show]}. <button class="link" data-act="showAll">Show all</button></p>${some.length ? '' : '<p>No group here.</p>'}` : ''}
+  <ul class="list groups">${some.map(([t, r]) => { const v = r.per[t.me].net, lines = mineOnly(t, r).slice(0, 2), word = !t.bills.length ? 'no expenses' : t.ready && !r.transfers.length && !r.waiting.length ? 'settled up' : v > 0 ? 'you are owed' : v < 0 ? 'you owe' : 'settled up'; return `<li><a class="row" href="#/t/${t.id}">${thumb(t)}<span class="grow"><b>${esc(t.name)}</b><span class="state ${v > 0 ? 'good' : v < 0 ? 'owe' : 'soft'}">${word}${v ? ' ' + rupees(Math.abs(v)) : ''}</span>${lines.map(x => owesLine(t, x)).join('')}</span></a></li>`; }).join('')}</ul>
   <p class="center"><a class="btn" href="#/new">${icon('addgroup', 18)} Start a new group</a></p><p class="tiny center">Student concept. Not made by Splitwise.</p></main>${tabs('')}`;
 }
 
@@ -123,7 +126,7 @@ function activity() {
 function about() {
   const part = (i, name, body, open) => `<details class="set" ${open ? 'open' : ''}><summary>${icon(i, 24)}<span class="grow">${name}</span></summary><div>${body}</div></details>`;
   app.innerHTML = `${top('Account', true)}<main>
-  <div class="row who"><span class="me big-me" aria-hidden="true">${cover('me').svg(60)}</span><span class="grow"><b>Kabir</b><small>Made-up person for the sample trip</small></span></div>
+  <div class="row who"><span class="me big-me" aria-hidden="true">${cover('me').svg()}</span><span class="grow"><b>Kabir</b><small>Made-up person for the sample trip</small></span></div>
   <p class="concept">This is a student idea for Splitwise by Syed Ibrahim Quadri. It is not made by Splitwise.</p>
   <h2 class="group">About this idea</h2>
   ${part('check', 'How we tested the AI', `<p>We gave the same 22 test notes to the AI and to a simple rule with no AI.</p>
@@ -177,16 +180,17 @@ function trip(t) {
   const month = b => b.added ? new Date(b.added).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'Still open';
   const all = t.bills.length, gaps = r.waiting.length;
   const guide = t.draft ? [3, 'Finish the questions first. Then you will see who can pay now.'] : !t.ready ? [1, t.sample ? 'These 3 bills are in the app. The others are still in the trip chat.' : 'Paste your trip chat, and the tool finds the bills in it.'] : settled ? [5, `<b>Finished!</b> All ${all} bills are fully paid.`] : r.now.length ? [5, gaps ? 'When a friend pays you, press <b>Mark paid</b>.' : 'The last small amounts. Press <b>Mark paid</b> when a friend pays.'] : gaps ? [5, `Good. Now fill in ${gaps === 1 ? 'the missing amount' : `the ${gaps} missing amounts`} below.`] : [5, 'See what is left below.'];
-  app.innerHTML = `<header class="hero"><div class="art">${art.svg(180)}<a class="back" href="#/" aria-label="Back to Groups">${icon('back')}</a></div>${thumb(t)}<h1>${esc(t.name)}</h1><p class="lead">${sub}</p>${settled ? '' : mineOnly(t, r).slice(0, 3).map(x => owesLine(t, x)).join('')}</header><main class="withfab">
-  ${old ? '' : coach(...guide)}
+  const debts = settled ? [] : mineOnly(t, r), few = debts.length > 4 ? 3 : 4;
+  app.innerHTML = `<header class="hero"><div class="art">${art.banner()}<a class="round" href="#/" aria-label="Back to Groups">${icon('back')}</a><button class="round" data-act="settings" aria-label="Group settings">${icon('gear')}</button><h1>${esc(t.name)}</h1></div><p class="lead">${sub}</p>${debts.slice(0, few).map(x => owesLine(t, x)).join('')}${debts.length > few ? `<small>and ${debts.length - few} more</small>` : ''}</header><main class="withfab">
   ${t.ready && !t.draft ? `<div class="pills"><a class="btn" href="#/t/${t.id}/total">Balances</a>${groupText(t, r) ? '<button data-act="groupMsg">Group message</button>' : ''}<a class="btn" href="#/t/${t.id}/paste">Paste more notes</a></div>` : ''}
+  ${old ? '' : coach(...guide)}
   ${t.draft ? `<section class="card go"><h2>${openQuestions(t).length ? plural(openQuestions(t).length, 'question') + ' left' : 'All questions are answered'}</h2><a class="btn main" href="#/t/${t.id}/review">Go on</a></section>` : ''}
   ${settled ? `<section class="card go done">${icon('check', 32)}<h2>Everyone has paid</h2><p>${t.bills.length === 1 ? 'The bill is' : `All ${t.bills.length} bills are`} fully paid. ${lastPaid && first ? `Done ${daysSince(first) - daysSince(lastPaid) < 1 ? 'on the same day the first bill was added' : plural(daysSince(first) - daysSince(lastPaid), 'day') + ' after the first bill was added'}.` : 'No money is left to pay.'}</p>${t.id === 'sample' ? '<p class="row2"><a class="btn main" href="#/new">Use my own trip</a><button data-act="resetSample">Start the sample again</button></p>' : ''}</section>`
     : t.draft ? '' : t.ready ? payBlock(t, r, true)
     : `<section class="card go"><h2>Some bills are missing?</h2><p>They are often in your trip chat. Paste it, and see who can pay you now.</p><a class="btn main" href="#/t/${t.id}/paste">Paste the trip chat</a></section>`}
   ${list.map((b, i) => (i && month(b) === month(list[i - 1]) ? '' : `${i ? '</ul>' : ''}<div class="headrow"><h2>${month(b)}</h2>${!i && t.ready && !t.draft ? `<span>${done.length} of ${t.bills.length} fully paid</span>` : ''}</div><ul class="list bills">`) + billRow(t, b, done.includes(b))).join('')}${list.length ? '</ul>' : ''}
   ${marked.length ? `<h2>Marked as paid</h2><ul class="list">${t.payments.map((p, i) => p.marked ? `<li class="row">${face(t, p.from)}<span class="grow"><b>${esc(who(t, p.from))} paid ${esc(whom(t, p.to))}</b><small>${rupees(toPaise(p.amount))}, ${ago(p.marked)}</small></span><button class="link" data-act="undoPaid" data-i="${i}">Undo</button></li>` : '').join('')}</ul>` : ''}
-  ${t.ready && !t.draft && r.transfers.length ? '<p class="gap"><button class="link" data-act="otherPaid">Someone paid a different amount</button></p>' : ''}<p><button class="link" data-act="removeTrip">Delete this group</button></p></main>${tabs('', !(t.ready && !t.draft && r.now.length))}`;
+  ${t.ready && !t.draft && r.transfers.length ? '<p class="gap"><button class="link" data-act="otherPaid">Someone paid a different amount</button></p>' : ''}</main>${tabs('', !(t.ready && !t.draft && r.now.length))}`;
 }
 
 // The heart of the tool: who can pay now, who should wait, and what they wait for.
@@ -408,6 +412,16 @@ function groupSheet(t) {
   place(); sheet.showModal(); $('#gc').focus();
   $('#gm').style.height = Math.min($('#gm').scrollHeight + 4, 380) + 'px';
 }
+function listSheet(title, rows) {
+  sheet.innerHTML = `<div class="sheetbar"><button type="button" class="x" id="sx" aria-label="Close">${icon('close', 24)}</button><h2>${title}</h2><span class="x"></span></div><ul class="list">${rows.map(([h, x, i], n) => `<li><button class="row" data-n="${n}"><span class="ic">${icon(i, 20)}</span><span class="grow"><b>${h}</b>${x ? `<small>${x}</small>` : ''}</span></button></li>`).join('')}</ul>`;
+  $('#sx').onclick = () => sheet.close();
+  sheet.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { sheet.close(); rows[b.dataset.n][3](); }; });
+  place(); sheet.showModal();
+}
+const settings = t => listSheet('Group settings', [
+  ['Add a friend', 'To this group', 'addfriend', () => { addFriend(); $('#fg').value = t.id; }],
+  ['Delete this group', 'It is removed only from this phone', 'close', () => acts.removeTrip(t)]]);
+const filter = () => listSheet('Show groups', Object.entries(FILTERS).map(([k, v]) => [cap(v), k === show ? 'Showing now' : '', k === show ? 'check' : 'groups', () => { show = k; render(); }]));
 function addFriend() {
   if (!trips.length) return go('#/new');
   smallSheet('Add a friend', `<label for="fn">Friend's name</label><input id="fn" type="text" maxlength="30" autocomplete="off"><label for="fg">Group</label><select id="fg">${trips.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><label class="tickline"><input type="checkbox" id="fo"> They also shared the bills already added</label><p class="small soft">Nobody gets a message. The friend is only added to your list.</p>`, () => {
@@ -445,13 +459,14 @@ function keep(t) {
 
 // ---------- Actions ----------
 const acts = {
-  resetSample() { markSeen(); trips = [sampleTrip(), sampleOld(), ...trips.filter(t => !t.sample)]; save(); go('#/'); },
+  resetSample() { markSeen(); show = 'all'; trips = [sampleTrip(), sampleOld(), ...trips.filter(t => !t.sample)]; save(); go('#/'); },
   removeTrip(t) { if (confirm(`Remove "${t.name}" and its bills from this phone?`)) { trips = trips.filter(x => x !== t); save(); go('#/'); } },
   sampleNotes(t) { t.text = SAMPLE_NOTES; t.error = ''; render(); },
   edit(t, el) { openSheet(t, [...t.bills, ...draftBills(t)].find(b => b.id === el.dataset.id)); },
   addBill(t) { if (!trips.length) return go('#/new'); openSheet(t || trips.find(x => !x.sample) || trips[0], null); },
+  settings, filter, showAll() { show = 'all'; render(); },
   addFriend, otherPaid, groupMsg: groupSheet,
-  startSample() { markSeen(); trips = [sampleTrip(), sampleOld(), ...trips.filter(t => !t.sample)]; save(); location.hash === '#/' ? render() : go('#/'); },
+  startSample() { markSeen(); show = 'all'; trips = [sampleTrip(), sampleOld(), ...trips.filter(t => !t.sample)]; save(); location.hash === '#/' ? render() : go('#/'); },
   startOwn() { markSeen(); go('#/new'); },
   skip(t) { for (const q of openQuestions(t)) skipOne(t, q); save(); go(`#/t/${t.id}/total`); },
   notDupe(t, el) { const d = t.draft, b = d.dupes.find(x => x.id === el.dataset.id); d.dupes = d.dupes.filter(x => x !== b); b.same_as = null; d.bills.push(b); save(); render(); },
@@ -519,7 +534,7 @@ const toTop = () => { $('.screen').scrollTop = 0; window.scrollTo(0, 0); };
 // ---------- The steps beside the phone ----------
 // Steps 3 to 5 use a saved AI answer for the sample trip, so a visitor can jump there at once.
 function jump(step) {
-  markSeen();
+  markSeen(); show = 'all';
   const t = sampleTrip();
   trips = [t, sampleOld(), ...trips.filter(x => !x.sample)];
   if (step === 2) t.text = SAMPLE_NOTES;
