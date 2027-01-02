@@ -1,6 +1,7 @@
 // The screens: trips, one trip, paste notes, answer questions, totals.
 // Author: Syed Ibrahim Quadri
 import { payNow, settledBills, closing, daysLeft, questions, tidy, rupees, toPaise, shares, sharers, isComplete, sameName } from '/lib/money.js';
+import { groupMessage } from '/lib/message.js';
 import { sampleTrip, sampleOld, SAMPLE_NOTES, SAMPLE_ANSWER, SAMPLE_HINTS } from '/sample.js';
 import { icon, billIcon, billKind, cover } from '/icons.js';
 
@@ -31,6 +32,7 @@ const ready = b => !b.same_as && b.sure !== 'check';
 const mayHave = t => t.draft ? t.draft.more || [] : t.more || [];
 const result = t => payNow(t.people, [...t.bills, ...draftBills(t).map(b => ready(b) ? b : { ...b, parked: true })], allPayments(t), mayHave(t));
 const saved = t => payNow(t.people, t.bills, t.payments, t.more || []);
+const groupText = (t, r) => groupMessage(t.name, t.me, r, mayHave(t));
 const daysSince = iso => Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5));
 const ago = iso => { const d = daysSince(iso); return d === 0 ? 'today' : d === 1 ? '1 day ago' : d + ' days ago'; };
 
@@ -132,7 +134,7 @@ function about() {
   <p>21 of the 22 notes took less than 5 seconds. One took 11 seconds because the AI was busy.</p>
   <p class="small soft">Tested on 1 January 2027. We wrote these notes ourselves. They are not from real trips. <a href="https://github.com/syedibrahimquadri/splitwise-mvp#what-testing-the-live-ai-showed-1-january-2027" target="_blank" rel="noopener">See every mistake and fix</a></p>`, true)}
   ${part('info', 'What it does', "<p>After a trip, one missing bill often holds up everyone's money. Paste your messy notes. The tool finds which friends can pay a safe amount today, and who should wait.</p>")}
-  ${part('groups', 'How it helps a bill get fully paid', `<p>A bill goes through 5 steps. Our goal: more bills fully paid within 7 days of being added.</p><ol class="steps">${[['Add the bill', 'Paste messy notes. The AI finds the bills that are not in the app yet.'], ['See the bill', 'You see every bill and what each friend owes. Friends see it only if you copy the total and share it.'], ['Agree on the amount', 'You are asked about unclear amounts. Each total shows the bills behind it.'], ['Pay', 'You see who can pay now, how much is safe, and what closes the rest. The tool does not move money.'], ['Mark as paid', 'You mark who has paid. Each bill shows its days left out of 7, or that it is fully paid.']].map(([h, x]) => `<li><b>${h}</b><p class="small soft">${x}</p></li>`).join('')}</ol>`)}
+  ${part('groups', 'How it helps a bill get fully paid', `<p>A bill goes through 5 steps. Our goal: more bills fully paid within 7 days of being added.</p><ol class="steps">${[['Add the bill', 'Paste messy notes. The AI finds the bills that are not in the app yet.'], ['See the bill', 'You see every bill and what each friend owes. You get a ready message for the group. Friends see it when you copy it and post it.'], ['Agree on the amount', 'You are asked about unclear amounts. Each total shows the bills behind it.'], ['Pay', 'You see who can pay now, how much is safe, and what closes the rest. The tool does not move money.'], ['Mark as paid', 'You mark who has paid. Each bill shows its days left out of 7, or that it is fully paid.']].map(([h, x]) => `<li><b>${h}</b><p class="small soft">${x}</p></li>`).join('')}</ol>`)}
   ${part('notes', 'What the AI does', '<p>The AI reads your notes and makes a list of bills. It never does the maths. Every bill must match words in your notes. If something is not clear, you are asked.</p>')}
   ${part('lock', 'What it never does', '<p>It never moves money. It never asks for bank details. It never messages your friends.</p>')}
   ${part('bill', 'Your notes', "<p>Google's AI reads them. We don't save them on our side. Your trips stay only in this browser.</p>")}
@@ -177,7 +179,7 @@ function trip(t) {
   const guide = t.draft ? [3, 'Finish the questions first. Then you will see who can pay now.'] : !t.ready ? [1, t.sample ? 'These 3 bills are in the app. The others are still in the trip chat.' : 'Paste your trip chat, and the tool finds the bills in it.'] : settled ? [5, `<b>Finished!</b> All ${all} bills are fully paid.`] : r.now.length ? [5, gaps ? 'When a friend pays you, press <b>Mark paid</b>.' : 'The last small amounts. Press <b>Mark paid</b> when a friend pays.'] : gaps ? [5, `Good. Now fill in ${gaps === 1 ? 'the missing amount' : `the ${gaps} missing amounts`} below.`] : [5, 'See what is left below.'];
   app.innerHTML = `<header class="hero"><div class="art">${art.svg(180)}<a class="back" href="#/" aria-label="Back to Groups">${icon('back')}</a></div>${thumb(t)}<h1>${esc(t.name)}</h1><p class="lead">${sub}</p>${settled ? '' : mineOnly(t, r).slice(0, 3).map(x => owesLine(t, x)).join('')}</header><main class="withfab">
   ${old ? '' : coach(...guide)}
-  ${t.ready && !t.draft ? `<div class="pills"><a class="btn" href="#/t/${t.id}/total">Balances</a><a class="btn" href="#/t/${t.id}/paste">Paste more notes</a></div>` : ''}
+  ${t.ready && !t.draft ? `<div class="pills"><a class="btn" href="#/t/${t.id}/total">Balances</a>${groupText(t, r) ? '<button data-act="groupMsg">Group message</button>' : ''}<a class="btn" href="#/t/${t.id}/paste">Paste more notes</a></div>` : ''}
   ${t.draft ? `<section class="card go"><h2>${openQuestions(t).length ? plural(openQuestions(t).length, 'question') + ' left' : 'All questions are answered'}</h2><a class="btn main" href="#/t/${t.id}/review">Go on</a></section>` : ''}
   ${settled ? `<section class="card go done">${icon('check', 32)}<h2>Everyone has paid</h2><p>${t.bills.length === 1 ? 'The bill is' : `All ${t.bills.length} bills are`} fully paid. ${lastPaid && first ? `Done ${daysSince(first) - daysSince(lastPaid) < 1 ? 'on the same day the first bill was added' : plural(daysSince(first) - daysSince(lastPaid), 'day') + ' after the first bill was added'}.` : 'No money is left to pay.'}</p>${t.id === 'sample' ? '<p class="row2"><a class="btn main" href="#/new">Use my own trip</a><button data-act="resetSample">Start the sample again</button></p>' : ''}</section>`
     : t.draft ? '' : t.ready ? payBlock(t, r, true)
@@ -334,7 +336,7 @@ function total(t) {
   ${x.paid ? `<tr><td>Paid for bills</td><td>− ${rupees(x.paid)}</td></tr>` : ''}${x.sent ? `<tr><td>Already sent to friends</td><td>− ${rupees(x.sent)}</td></tr>` : ''}${x.got ? `<tr><td>Already got from friends</td><td>+ ${rupees(x.got)}</td></tr>` : ''}
   <tr class="sum"><td>${x.net > 0 ? 'Gets back' : 'Still to pay'}</td><td>${rupees(Math.abs(x.net))}</td></tr></table></details>`; }).join('')}
   <p class="gap"><button class="wide" data-act="copy">Copy the total as text</button></p><p class="small soft">You decide where to paste it. This tool sends nothing.</p></main>
-  ${foot(t.draft ? '<button class="main" data-act="saveDraft">Next: mark who has paid</button>' : `<a class="btn main" href="#/t/${t.id}">Mark who has paid</a>`)}`;
+  ${foot((groupText(t, r) ? `<button class="wide" data-act="groupMsg">${icon('chat', 20)} Get a message for your group</button>` : '') + (t.draft ? '<button class="main" data-act="saveDraft">Next: mark who has paid</button>' : `<a class="btn main" href="#/t/${t.id}">Mark who has paid</a>`))}`;
 }
 
 function totalText(t) {
@@ -390,6 +392,22 @@ function smallSheet(title, body, onSave) {
   $('#sf').onsubmit = e => { e.preventDefault(); const bad = onSave(); if (bad) $('#se').textContent = bad; else { sheet.close(); save(); render(); } };
   place(); sheet.showModal();
 }
+// The ready message. The user can change the words, then copies it and posts it.
+function groupSheet(t) {
+  sheet.innerHTML = `<div class="sheetbar"><button type="button" class="x" id="sx" aria-label="Close">${icon('close', 24)}</button><h2>Message for your group</h2><span class="x"></span></div>
+  <label for="gm">You can change the words</label><textarea id="gm" class="bubble">${esc(groupText(t, result(t)))}</textarea>
+  <button class="main" id="gc">Copy the message</button><p class="small soft gap" id="gs" role="status">Then paste it in your WhatsApp group. This tool sends nothing.</p>`;
+  $('#sx').onclick = () => sheet.close();
+  $('#gm').oninput = () => { $('#gc').textContent = 'Copy the message'; };
+  $('#gc').onclick = async () => {
+    const box = $('#gm'); let ok = true;
+    try { await navigator.clipboard.writeText(box.value); } catch { box.focus(); box.select(); ok = document.execCommand('copy'); }
+    $('#gc').textContent = ok ? 'Copied' : 'Copy the message';
+    $('#gs').textContent = ok ? 'Now open your WhatsApp group and paste it. This tool sends nothing.' : 'Your browser did not allow copying. The words are selected, so press and hold to copy them.';
+  };
+  place(); sheet.showModal(); $('#gc').focus();
+  $('#gm').style.height = Math.min($('#gm').scrollHeight + 4, 380) + 'px';
+}
 function addFriend() {
   if (!trips.length) return go('#/new');
   smallSheet('Add a friend', `<label for="fn">Friend's name</label><input id="fn" type="text" maxlength="30" autocomplete="off"><label for="fg">Group</label><select id="fg">${trips.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><label class="tickline"><input type="checkbox" id="fo"> They also shared the bills already added</label><p class="small soft">Nobody gets a message. The friend is only added to your list.</p>`, () => {
@@ -432,7 +450,7 @@ const acts = {
   sampleNotes(t) { t.text = SAMPLE_NOTES; t.error = ''; render(); },
   edit(t, el) { openSheet(t, [...t.bills, ...draftBills(t)].find(b => b.id === el.dataset.id)); },
   addBill(t) { if (!trips.length) return go('#/new'); openSheet(t || trips.find(x => !x.sample) || trips[0], null); },
-  addFriend, otherPaid,
+  addFriend, otherPaid, groupMsg: groupSheet,
   startSample() { markSeen(); trips = [sampleTrip(), sampleOld(), ...trips.filter(t => !t.sample)]; save(); location.hash === '#/' ? render() : go('#/'); },
   startOwn() { markSeen(); go('#/new'); },
   skip(t) { for (const q of openQuestions(t)) skipOne(t, q); save(); go(`#/t/${t.id}/total`); },

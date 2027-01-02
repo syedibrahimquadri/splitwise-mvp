@@ -5,7 +5,7 @@ By Syed Ibrahim Quadri. A student idea for Splitwise. Not made by Splitwise.
 **For:** the friend who pays first on a trip with friends.
 **Problem:** the total is not ready, so friends pay late.
 **Idea:** one missing bill should not stop everyone.
-**What it does:** you paste messy chats, notes or card bill lines. The tool finds what is clear and what is still open. Then it shows who can pay now, how much is safe, and who should wait. It counts how many bills can be **fully paid** now, shows what closes the rest, and shows how many of the 7 days each bill has left.
+**What it does:** you paste messy chats, notes or card bill lines. The tool finds what is clear and what is still open. Then it shows who can pay now, how much is safe, and who should wait. It counts how many bills can be **fully paid** now, shows what closes the rest, and shows how many of the 7 days each bill has left. It also writes a short, kind message with the clear amounts. You copy it and post it in your group yourself, so you don't have to think about how to ask each friend. We think this makes asking easier. Tests with real people will show if it does.
 
 ## Why the "pay now" amount is safe
 
@@ -33,6 +33,7 @@ A simple rule can find the number in "lunch ka 2.4k mere card se gaya, dev wasn'
 
 - `lib/ai.js`: the prompt, the answer format and the checks
 - `lib/money.js`: the maths and the questions
+- `lib/message.js`: the ready message for the group
 - `api/read.js`: the server part that calls the AI
 - `index.html`, `app.js`, `icons.js`, `style.css`: the screens. On a laptop they show inside a phone, with the steps beside it
 - `sample.js`: the made-up trip, and a saved AI answer for jumping to steps 3 to 5

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { totals, payNow, settledBills, closing, daysLeft, tidy, shares, questions, toPaise } from '../lib/money.js';
+import { groupMessage } from '../lib/message.js';
 import { parseAndCheck, hidePrivate, numbersIn, simpleRules } from '../lib/ai.js';
 import { SAMPLE_NOTES, sampleTrip } from '../sample.js';
 import { canned } from './canned.js';
@@ -185,4 +186,20 @@ test('only a sure match is left out without asking', () => {
   assert.deepEqual([left({}), left({ paid_by: null }), left({ amount: 1300 }), left({ paid_by: 'B' }), left({ same_as: 'gone' })], [1, 1, 0, 0, 0]);
   const sum = (amount, quote) => tidy(['A', 'B', 'C'], [b({ same_as: null, amount, quote, sure: 'check' })], []).bills[0].sure;
   assert.deepEqual([sum(4500, '1,500 each, i paid'), sum(4000, '1500 each'), sum(4500, '1500 for boats')], ['sure', 'check', 'check']);
+});
+
+test('the group message has the real amounts, says what is open, and is empty when all is paid', () => {
+  const ppl = ['Me', 'Asha', 'Dev'], b = (what, amount, paid_by, o = {}) => ({ id: what, what, amount, paid_by, everyone: true, split_between: [], exact_shares: [], ...o });
+  const msg = (bills, pay = [], more = []) => groupMessage('Ooty', 'Me', payNow(ppl, bills, pay, more), more);
+  const room = b('Room', 3000, 'Me');
+  const part = msg([room, b('Jeep', null, 'Dev', { parked: true, at_most: 600 })]);
+  assert.match(part, /can be paid to me now:\nAsha \u20b91,000\n/);
+  assert.match(part, /Dev, you can pay a part now: \u20b9600\. The rest can wait until we have the amount for your bill: Jeep\./);
+  assert.match(msg([room, b('Jeep', null, 'Dev', { parked: true })]), /Dev, you can wait until we have the amount for your bill: Jeep\./);
+  assert.match(msg([room, b('Jeep', null, 'Me', { parked: true })]), /I still have to share the amount for my bill: Jeep\./);
+  const lost = msg([room, b('Boat', null, null, { parked: true })]);
+  assert.match(lost, /who paid for Boat\?/); assert.doesNotMatch(lost, /can be paid/);
+  assert.match(msg([b('Room', 3000, 'Asha')]), /I pay Asha \u20b91,000\nDev to Asha \u20b91,000/);
+  assert.match(msg([room], [], ['Asha']), /Dev \u20b91,000\n\nAsha, do you have any more bills/);
+  assert.equal(msg([room], [{ from: 'Asha', to: 'Me', amount: 1000 }, { from: 'Dev', to: 'Me', amount: 1000 }]), '');
 });
