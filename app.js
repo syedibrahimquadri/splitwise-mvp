@@ -5,6 +5,9 @@ import { groupMessage } from '/lib/message.js';
 import { sampleTrip, sampleOld, SAMPLE_NOTES, SAMPLE_ANSWER, SAMPLE_HINTS } from '/sample.js';
 import { icon, billIcon, billKind, cover } from '/icons.js';
 
+// A page kept by the browser from before versions asks for this file without one. Get the new page, once.
+if (!new URL(import.meta.url).searchParams.get('v')) { try { if (!sessionStorage.getItem('fresh')) { sessionStorage.setItem('fresh', '1'); fetch('/', { cache: 'reload' }).then(() => location.reload()); } } catch { /* private mode */ } }
+
 const KEY = 'trip-bill-maker-2';
 const $ = s => document.querySelector(s);
 const app = $('#app'), sheet = $('#sheet');
@@ -19,9 +22,9 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(trips)); } c
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
 const say = t => { $('#live').textContent = t; };
 let busy = null; // the trip that is being read now
-let seen = false;
-try { seen = !!localStorage.getItem(KEY + '-seen'); } catch { /* private mode */ }
-const markSeen = () => { seen = true; try { localStorage.setItem(KEY + '-seen', '1'); } catch { /* private mode */ } };
+let seen = location.hash.length > 2; // the intro shows each time the site is opened, but not when a page inside a trip is refreshed
+const markSeen = () => { seen = true; };
+const begun = t => !t.sample || (t.id === 'sample' && !!(t.draft || t.ready || t.text)); // a trip the person has started
 
 const who = (t, n) => n === t.me ? 'You' : n;
 const whom = (t, n) => n === t.me ? 'you' : n;
@@ -63,7 +66,7 @@ function billRow(t, b, done) {
 
 const bar = (back, backText, title, sub) => `<header class="bar">${back ? `<a class="back" href="${back}" aria-label="Back to ${esc(backText)}">${icon('back')}</a>` : ''}<div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
 // Groups and Friends have only icons on top. Activity and Account also have a title below the line.
-const top = (title, show) => `<header class="top">${show ? '' : `<h1 class="sr">${title}</h1>`}${title === 'Groups' || title === 'Friends' ? `<a class="tool" href="#/search" aria-label="Search">${icon('search', 24)}</a>${title === 'Groups' ? `<a class="tool" href="#/new" aria-label="Start a new group">${icon('addgroup', 26)}</a>` : `<button class="tool" data-act="addFriend" aria-label="Add a friend">${icon('addfriend', 25)}</button>`}` : ''}</header>${show ? `<h1 class="title">${title}</h1>` : ''}`;
+const top = (title, show) => `<header class="top">${show ? '' : `<h1 class="sr">${title}</h1>`}${title === 'Groups' || title === 'Friends' ? `<a class="tool" href="#/search" aria-label="Search">${icon('search', 24)}</a>${title === 'Groups' ? `<a class="tool" href="#/new" aria-label="Start a new group">${icon('addgroup', 24)}</a>` : `<button class="tool" data-act="addFriend" aria-label="Add a friend">${icon('addfriend', 25)}</button>`}` : ''}</header>${show ? `<h1 class="title">${title}</h1>` : ''}`;
 const TABS = [['', 'groups', 'Groups'], ['friends', 'friend', 'Friends'], ['activity', 'activity', 'Activity'], ['about', 'account', 'Account']];
 // The bottom bar, with the round "Add expense" button above it, where a Splitwise user looks for it.
 const tabs = (on, add = true) => `<nav class="tabs" aria-label="Main">${add ? `<button class="fab" data-act="addBill">${icon('bill', 18)} Add expense</button>` : ''}${TABS.map(([h, i, n]) => `<a href="#/${h}" ${h === on ? 'aria-current="page"' : ''}>${i === 'account' ? `<span class="me">${cover('me').svg()}</span>` : icon(i, 24)}<span>${n}</span></a>`).join('')}</nav>`;
@@ -81,7 +84,7 @@ function welcome() {
   app.innerHTML = `<main class="welcome"><h1>Back from a trip? See who can pay you now.</h1><p>You paid first. Now everyone waits, because one or two bills are missing.</p>
   <ul>${line('chat', 'Paste your trip chat', 'Messy is fine. The AI finds the bills in it.')}${line('info', 'Answer a question or two', 'Only about what is not clear.')}${line('check', 'See who can pay you now', 'And what is needed for the other bills.')}</ul>
   <p class="you"><b>In the sample, you are Kabir.</b> You went to Goa with Riya, Arjun, Meera and Dev. You paid for the villa.</p></main>
-  ${foot(`<button class="main" data-act="startSample">Try the sample trip</button><button class="wide" data-act="startOwn">Use my own trip</button><p class="tiny">Student concept. Not made by Splitwise.</p>`)}`;
+  ${foot(`${trips.some(begun) ? '<button class="main" data-act="goOn">Go on with my trip</button><button class="wide" data-act="startSample">Start the sample trip again</button>' : '<button class="main" data-act="startSample">Try the sample trip</button>'}<button class="wide" data-act="startOwn">Use my own trip</button><p class="tiny">Student concept. Not made by Splitwise.</p>`)}`;
 }
 
 function search() {
@@ -107,8 +110,8 @@ function home() {
   ${next ? `${next.sample ? coach(next.draft ? 3 : 1, next.draft ? 'You have started the Goa trip. Press the button to go on.' : 'You are Kabir. You paid first in Goa, and some bills are not in the app yet.') : ''}<a class="promo" href="#/t/${next.id}/${next.draft ? 'review' : 'paste'}"><span><b>Back from ${esc(next.name.replace(/ trip$/i, ''))}?</b><span>Find the missing bills in your trip chat, and see who can pay you now.</span><em>${next.draft ? 'Go on' : 'Start'} ${icon('next', 16)}</em></span><span class="pfaces">${next.people.filter(p => p !== next.me).slice(-3).map(p => face(next, p)).join('')}</span></a>` : ''}
   ${trips.length ? '' : '<p class="soft">You have no groups yet.</p>'}
   ${trips.length && show !== 'all' ? `<p class="soft">Showing: ${FILTERS[show]}. <button class="link" data-act="showAll">Show all</button></p>${some.length ? '' : '<p>No group here.</p>'}` : ''}
-  <ul class="list groups">${some.map(([t, r]) => { const v = r.per[t.me].net, lines = mineOnly(t, r).slice(0, 2), word = !t.bills.length ? 'no expenses' : t.ready && !r.transfers.length && !r.waiting.length ? 'settled up' : v > 0 ? 'you are owed' : v < 0 ? 'you owe' : 'settled up'; return `<li><a class="row" href="#/t/${t.id}">${thumb(t)}<span class="grow"><b>${esc(t.name)}</b><span class="state ${v > 0 ? 'good' : v < 0 ? 'owe' : 'soft'}">${word}${v ? ' ' + rupees(Math.abs(v)) : ''}</span>${lines.map(x => owesLine(t, x)).join('')}</span></a></li>`; }).join('')}</ul>
-  <p class="center"><a class="btn" href="#/new">${icon('addgroup', 18)} Start a new group</a></p><p class="tiny center">Student concept. Not made by Splitwise.</p></main>${tabs('')}`;
+  <ul class="list groups">${some.map(([t, r]) => { const v = r.per[t.me].net, lines = mineOnly(t, r).slice(0, 2), word = !t.bills.length ? 'no expenses' : t.ready && !r.transfers.length && !r.waiting.length ? 'settled up' : v > 0 ? 'you are owed' : v < 0 ? 'you owe' : 'settled up'; return `<li><a class="row" href="#/t/${t.id}">${thumb(t)}<span class="grow"><b>${esc(t.name)}</b>${lines.length ? lines.map(x => owesLine(t, x)).join('') : `<small>${word}</small>`}</span>${v ? `<span class="amt ${v > 0 ? 'good' : 'owe'}"><small>${word}</small>${rupees(Math.abs(v))}</span>` : ''}</a></li>`; }).join('')}</ul>
+  <p class="center"><a class="btn" href="#/new">${icon('addgroup', 20)} Start a new group</a></p><p class="center"><button class="link" data-act="intro">How this works</button></p><p class="tiny">Student concept. Not made by Splitwise.</p></main>${tabs('')}`;
 }
 
 function friends() {
@@ -180,9 +183,9 @@ function trip(t) {
   const month = b => b.added ? new Date(b.added).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'Still open';
   const all = t.bills.length, gaps = r.waiting.length;
   const guide = t.draft ? [3, 'Finish the questions first. Then you will see who can pay now.'] : !t.ready ? [1, t.sample ? 'These 3 bills are in the app. The others are still in the trip chat.' : 'Paste your trip chat, and the tool finds the bills in it.'] : settled ? [5, `<b>Finished!</b> All ${all} bills are fully paid.`] : r.now.length ? [5, gaps ? 'When a friend pays you, press <b>Mark paid</b>.' : 'The last small amounts. Press <b>Mark paid</b> when a friend pays.'] : gaps ? [5, `Good. Now fill in ${gaps === 1 ? 'the missing amount' : `the ${gaps} missing amounts`} below.`] : [5, 'See what is left below.'];
-  const debts = settled ? [] : mineOnly(t, r), few = debts.length > 4 ? 3 : 4;
+  const debts = settled || (t.ready && !t.draft && r.now.length) ? [] : mineOnly(t, r), few = debts.length > 4 ? 3 : 4;
   app.innerHTML = `<header class="hero"><div class="art">${art.banner()}<a class="round" href="#/" aria-label="Back to Groups">${icon('back')}</a><button class="round" data-act="settings" aria-label="Group settings">${icon('gear')}</button><h1>${esc(t.name)}</h1></div><p class="lead">${sub}</p>${debts.slice(0, few).map(x => owesLine(t, x)).join('')}${debts.length > few ? `<small>and ${debts.length - few} more</small>` : ''}</header><main class="withfab">
-  ${t.ready && !t.draft ? `<div class="pills"><a class="btn" href="#/t/${t.id}/total">Balances</a>${groupText(t, r) ? '<button data-act="groupMsg">Group message</button>' : ''}<a class="btn" href="#/t/${t.id}/paste">Paste more notes</a></div>` : ''}
+  ${t.ready && !t.draft ? `<div class="pills"><a class="btn" href="#/t/${t.id}/total">Balances</a>${groupText(t, r) ? '<button data-act="groupMsg">Group message</button>' : ''}<a class="btn" href="#/t/${t.id}/paste">More notes</a></div>` : ''}
   ${old ? '' : coach(...guide)}
   ${t.draft ? `<section class="card go"><h2>${openQuestions(t).length ? plural(openQuestions(t).length, 'question') + ' left' : 'All questions are answered'}</h2><a class="btn main" href="#/t/${t.id}/review">Go on</a></section>` : ''}
   ${settled ? `<section class="card go done">${icon('check', 32)}<h2>Everyone has paid</h2><p>${t.bills.length === 1 ? 'The bill is' : `All ${t.bills.length} bills are`} fully paid. ${lastPaid && first ? `Done ${daysSince(first) - daysSince(lastPaid) < 1 ? 'on the same day the first bill was added' : plural(daysSince(first) - daysSince(lastPaid), 'day') + ' after the first bill was added'}.` : 'No money is left to pay.'}</p>${t.id === 'sample' ? '<p class="row2"><a class="btn main" href="#/new">Use my own trip</a><button data-act="resetSample">Start the sample again</button></p>' : ''}</section>`
@@ -467,6 +470,8 @@ const acts = {
   settings, filter, showAll() { show = 'all'; render(); },
   addFriend, otherPaid, groupMsg: groupSheet,
   startSample() { markSeen(); show = 'all'; trips = [sampleTrip(), sampleOld(), ...trips.filter(t => !t.sample)]; save(); location.hash === '#/' ? render() : go('#/'); },
+  intro() { seen = false; location.hash === '#/' ? render() : go('#/'); toTop(); },
+  goOn() { markSeen(); render(); },
   startOwn() { markSeen(); go('#/new'); },
   skip(t) { for (const q of openQuestions(t)) skipOne(t, q); save(); go(`#/t/${t.id}/total`); },
   notDupe(t, el) { const d = t.draft, b = d.dupes.find(x => x.id === el.dataset.id); d.dupes = d.dupes.filter(x => x !== b); b.same_as = null; d.bills.push(b); save(); render(); },
@@ -566,7 +571,7 @@ function markStep() {
   const [, page, , sub] = location.hash.split('/'), t = current();
   const n = page !== 't' ? 1 : sub === 'paste' ? 2 : sub === 'review' ? 3 : sub === 'total' ? 4 : t?.ready ? 5 : 1;
   document.querySelectorAll('[data-step]').forEach(b => +b.dataset.step === n && seen ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
-  $('#next').textContent = !seen ? 'Start' : n === 5 ? { pay: 'Mark all as paid', fill: 'Fill in the amounts' }[lastStep(t)] || 'Start the sample again' : 'Next step';
+  $('#next').textContent = !seen ? 'Start the sample trip' : n === 5 ? { pay: 'Mark all as paid', fill: 'Fill in the amounts' }[lastStep(t)] || 'Start the sample again' : 'Next step';
 }
 document.querySelector('.side').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) jump(+b.dataset.step); else if (e.target.id === 'next') nextStep(); });
 

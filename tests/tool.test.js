@@ -5,6 +5,7 @@ import { groupMessage } from '../lib/message.js';
 import { parseAndCheck, hidePrivate, numbersIn, simpleRules } from '../lib/ai.js';
 import { SAMPLE_NOTES, sampleTrip } from '../sample.js';
 import { canned } from './canned.js';
+import { FILES, version, page } from './version.js';
 import handler from '../api/read.js';
 
 const trip = sampleTrip();
@@ -202,4 +203,9 @@ test('the group message has the real amounts, says what is open, and is empty wh
   assert.match(msg([b('Room', 3000, 'Asha')]), /I pay Asha \u20b91,000\nDev to Asha \u20b91,000/);
   assert.match(msg([room], [], ['Asha']), /Dev \u20b91,000\n\nAsha, do you have any more bills/);
   assert.equal(msg([room], [{ from: 'Asha', to: 'Me', amount: 1000 }, { from: 'Dev', to: 'Me', amount: 1000 }]), '');
+});
+
+test('every page file has the version of this release in its address', () => {
+  const html = page(), v = version();
+  for (const f of FILES) assert.ok(html.includes(`"/${f}?v=${v}"`), `${f}: run node tests/version.js`);
 });
