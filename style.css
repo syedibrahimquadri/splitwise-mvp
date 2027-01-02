@@ -233,3 +233,5 @@ fieldset { border:0; margin:0 0 4px; padding:0; } legend { font:600 14px Montser
 .q { overflow-wrap:anywhere; } .status { font-weight:600; }
 .side .nextbtn { background:var(--btn); color:#fff; justify-content:center; text-align:center; font:600 16px Montserrat,sans-serif; border-radius:24px; padding:12px; margin:0 0 16px; align-items:center; } .side .nextbtn:hover { background:#0a6d56 !important; } .side .nextbtn:focus-visible { outline-color:#373b3f; } .side .legal b { font-weight:700; }
 .card.done .btn.main { color:#fff; } .card.done .row2 { margin-top:12px; }
+.bubble { background:var(--tint); border-color:#a9dfcf; border-radius:12px 12px 12px 3px; font-size:15px !important; line-height:1.45; margin-bottom:12px !important; }
+.sheetbar span.x { width:60px; }
